@@ -60,6 +60,36 @@
    ],
    "recorded_at": "2026-11-28T03:53:20+08:00",
    "recorded_after_trade": false
+  },
+  {
+   "signal_date": "2026-12-04",
+   "trade_date": "2026-12-07",
+   "rule": "near-high-250-skip5-top5-weekly-v2",
+   "universe_version": "2026-11-v3",
+   "picks": [
+    {
+     "ticker": "512800",
+     "signal": -0.015102
+    },
+    {
+     "ticker": "512890",
+     "signal": -0.018883
+    },
+    {
+     "ticker": "510880",
+     "signal": -0.029723
+    },
+    {
+     "ticker": "515080",
+     "signal": -0.053146
+    },
+    {
+     "ticker": "512010",
+     "signal": -0.053659
+    }
+   ],
+   "recorded_at": "2026-12-05T03:41:52+08:00",
+   "recorded_after_trade": false
   }
  ]
 }
