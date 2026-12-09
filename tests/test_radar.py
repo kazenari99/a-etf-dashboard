@@ -243,6 +243,15 @@ class RadarTests(unittest.TestCase):
         request = urlopen.call_args[0][0]
         self.assertEqual(request.get_header('User-agent'), radar.USER_AGENT)
 
+    def test_snapshot_is_current(self):
+        now = dt.datetime(2026, 12, 10, 8, tzinfo=radar.TZ)  # cutoff: 2026-12-09 (Wednesday)
+        fresh = dict(asof='2026-12-09', rows=[dict(cached=False)])
+        self.assertTrue(radar.snapshot_is_current(fresh, now))
+        self.assertFalse(radar.snapshot_is_current(dict(fresh, asof='2026-12-08'), now))
+        self.assertFalse(radar.snapshot_is_current(dict(fresh, rows=[dict(cached=True)]), now))
+        self.assertFalse(radar.snapshot_is_current(dict(fresh, offline=True), now))
+        self.assertFalse(radar.snapshot_is_current({}, now))
+
 
 if __name__ == '__main__':
     unittest.main()

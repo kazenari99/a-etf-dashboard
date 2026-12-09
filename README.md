@@ -110,7 +110,7 @@ python -m http.server 8766 --bind 127.0.0.1
 
 ## 每日自动更新与发布
 
-GitHub Actions工作日北京时间19:00计划执行，实际调度可能延迟。手动运行也会抓取更新。推送main时优先用Actions缓存中的上一批数据 `--render` 重绘、不调用API；缓存缺失、观察池有变更或有效样本不足时自动改为联网抓取。仓库Secret名为`HITHINK_API_KEY`；密钥只在抓取步骤注入，不出现在网页、JSON、代码、日志或缓存中。不要在前端调用带key的API。
+GitHub Actions 工作日在北京时间 16:23、19:47、23:17 各触发一次（GitHub 的定时任务常延迟数小时甚至漏跑，所以错开分钟、多次触发）；已拿到当天数据后，之后的触发只重绘、不再调用 API（`python radar.py --is-current`）。手动运行也会抓取更新。推送main时优先用Actions缓存中的上一批数据 `--render` 重绘、不调用API；缓存缺失、观察池有变更或有效样本不足时自动改为联网抓取。仓库Secret名为`HITHINK_API_KEY`；密钥只在抓取步骤注入，不出现在网页、JSON、代码、日志或缓存中。不要在前端调用带key的API。
 
 首页：[JADE PULSE](https://jade-a.pages.dev/)。Pages只上传根路径首页，不再发布旧的 `/reports/etf_dashboard.html` 路径。每次联网运行按时间归档；Actions研究归档保留90天。本地归档路径`archive/YYYY-MM-DD/HHMMSS/`。源不可用且无足够缓存时发布失败，保留线上上一版。
 

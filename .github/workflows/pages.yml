@@ -3,8 +3,13 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+  # GitHub delays (and sometimes drops) scheduled runs, worst at the top of the hour, so
+  # trigger three times after the close at off-hour minutes (Beijing 16:23, 19:47, 23:17).
+  # Once a run has the day's data, the later ones only re-render without calling the API.
   schedule:
-    - cron: "0 11 * * 1-5"
+    - cron: "23 8 * * 1-5"
+    - cron: "47 11 * * 1-5"
+    - cron: "17 15 * * 1-5"
 permissions:
   contents: read
 concurrency:
@@ -54,8 +59,12 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
         run: |
           # actions/cache@v4 has no cache-matched-key output, so test for the restored files.
-          if [ "$EVENT_NAME" = "push" ] && [ -f data_cache/hithink_klines.json ] && [ -f reports/etf_data.json ] && python radar.py --render; then
+          have_cache=false
+          if [ -f data_cache/hithink_klines.json ] && [ -f reports/etf_data.json ]; then have_cache=true; fi
+          if [ "$EVENT_NAME" = "push" ] && $have_cache && python radar.py --render; then
             echo "Re-rendered cached snapshot without calling the API"
+          elif [ "$EVENT_NAME" = "schedule" ] && $have_cache && python radar.py --is-current && python radar.py --render; then
+            echo "Snapshot already has the latest session; re-rendered without calling the API"
           else
             python radar.py
           fi
