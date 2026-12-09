@@ -132,7 +132,7 @@ function renderScatter() {
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   host.append(svg);
   if (!data.length) {
-    svg.innerHTML = `<text x="50%" y="50%" text-anchor="middle" fill="#718096">没有符合条件的 ETF</text>`;
+    svg.innerHTML = `<text x="50%" y="50%" text-anchor="middle" style="fill: var(--faint)">没有符合条件的 ETF</text>`;
     return;
   }
   const xs = data.map(x => x.r60 * 100),
@@ -208,7 +208,7 @@ function renderScatter() {
     dot.setAttribute('r', r);
     dot.setAttribute('fill', `hsl(${350 + t * 150} 70% 57%)`);
     dot.setAttribute('fill-opacity', '.78');
-    dot.setAttribute('stroke', '#0d1420');
+    dot.style.stroke = 'var(--panel)';
     dot.setAttribute('class', 'dot');
     dot.setAttribute('tabindex', '0');
     dot.setAttribute('role', 'button');
@@ -558,7 +558,33 @@ function renderStaleness() {
   box.hidden = false;
   box.innerHTML = `<b>数据可能已过期</b>：页面数据截止 ${escapeHTML(payload.asof)}，按交易日历此时应已更新到 ${escapeHTML(s.expected)}，落后 ${s.lag} 个交易日。自动更新可能失败或延迟，周度清单与评分均以页面数据日期为准。${s.unknown.length ? `（${escapeHTML(s.unknown.join('、'))}年休市安排未收录，仅按工作日估算）` : ''}`;
 }
+// Appearance: follow the system, or a per-browser choice (auto -> light -> dark).
+const themeNames = { auto: '自动', light: '浅色', dark: '深色' };
+function currentTheme() {
+  return document.documentElement.dataset.theme || 'auto';
+}
+function setTheme(theme) {
+  if (theme === 'auto') delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = theme;
+  try {
+    if (theme === 'auto') localStorage.removeItem('jade-theme');
+    else localStorage.setItem('jade-theme', theme);
+  } catch (e) {}
+  const button = document.getElementById('themeToggle');
+  if (button) {
+    button.textContent = `外观 · ${themeNames[theme]}`;
+    button.setAttribute('aria-label', `外观：${themeNames[theme]}，点击切换`);
+  }
+}
+function bindTheme() {
+  const order = ['auto', 'light', 'dark'];
+  setTheme(currentTheme());
+  document.getElementById('themeToggle')?.addEventListener('click', () => {
+    setTheme(order[(order.indexOf(currentTheme()) + 1) % order.length]);
+  });
+}
 function init() {
+  bindTheme();
   try {
     state.data = payload.rows;
     state.filtered = [...state.data];

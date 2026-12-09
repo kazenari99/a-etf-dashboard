@@ -6,6 +6,10 @@
   <meta name="description" content="A股 ETF 20/60/120 日动量扫描，采用与美股快照一致的评分模型" />
   <title>JADE PULSE · A-Share ETF Momentum</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23090f1c'/%3E%3Cpath d='M6 23l6-7 5 3 9-11' fill='none' stroke='%236ee7b7' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='26' cy='8' r='2.5' fill='%23fbbf24'/%3E%3C/svg%3E" />
+  <script>
+    // Apply the viewer's saved theme before first paint (per-browser preference only).
+    try { var t = localStorage.getItem('jade-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+  </script>
   <style>__STYLE__</style>
 </head>
 <body>
@@ -14,11 +18,11 @@
       <div class="brand">
         <div class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></div>
         <div>
-          <p class="eyebrow">HERMES / A-SHARE ETF MOMENTUM</p>
+          <p class="eyebrow">A-SHARE ETF MOMENTUM</p>
           <h1>JADE PULSE</h1>
         </div>
       </div>
-      <div class="asof"><span class="live-dot"></span><span id="asOf">载入数据中</span></div>
+      <div class="topbar-tools"><button type="button" class="theme-toggle" id="themeToggle" aria-label="切换外观">外观 · 自动</button><div class="asof"><span class="live-dot"></span><span id="asOf">载入数据中</span></div></div>
     </header>
 
     <main>
@@ -98,7 +102,7 @@
           <div><h3>回测结论（2022–2026）</h3><p>在60只权益ETF上逐日回测：评分与之后20日收益的排名相关（Rank IC）约为0，前10名平均仅多涨约0.2%，统计上不显著。评分描述当前相对强弱，不预测涨跌。加速强势（距EMA20超过2.5倍ATR）的ETF之后20日平均跑赢约1.8%，2023–2026年每年为正，但同样不显著，因此只取消扣分，不额外加分。双动量状态以沪深300的120日收益对比现金（银华日利ETF 511880 的120日收益）、120日均线及A股权益ETF的60日上涨占比判断。顶部宽度指标同样只统计A股权益ETF，不含港股、海外、债券、可转债和商品。跨境ETF显示相对最新单位净值的溢价。</p></div></div>
         </details>
         <details><summary id="healthSummary">数据运行记录</summary><div id="healthLog"></div></details>
-        <p class="footer-note">HERMES · A-SHARE ETF MOMENTUM RADAR · 历史表现不代表未来收益</p>
+        <p class="footer-note">JADE PULSE · A-SHARE ETF MOMENTUM RADAR · 历史表现不代表未来收益</p>
       </section>
     </main>
   </div>
