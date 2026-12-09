@@ -27,11 +27,23 @@ def extract(archive, target):
 def main():
     repo = os.environ['GH_REPO']
     run_id = os.environ.get('SOURCE_RUN_ID', '')
+
+    def has_pages_artifact(rid):
+        found = gh('api', f'repos/{repo}/actions/runs/{rid}/artifacts?name=github-pages')
+        return found.get('total_count', 0) > 0
+
     if not run_id:
-        runs = gh('api', f'repos/{repo}/actions/workflows/pages.yml/runs?branch=main&status=success&per_page=1')
-        if not runs['workflow_runs']:
+        # Latest successful run that actually built a page (later scheduled runs can skip).
+        runs = gh('api', f'repos/{repo}/actions/workflows/pages.yml/runs?branch=main&status=success&per_page=10')
+        run_id = next((str(r['id']) for r in runs['workflow_runs'] if has_pages_artifact(r['id'])), '')
+        if not run_id:
             raise RuntimeError('No successful main-branch snapshot available')
-        run_id = str(runs['workflow_runs'][0]['id'])
+    elif os.environ.get('GITHUB_EVENT_NAME') == 'workflow_run' and run_id.isdigit() and not has_pages_artifact(run_id):
+        # The snapshot run found the site already current and built nothing: nothing to publish.
+        print('Source run built no page (already up to date); skipping Cloudflare deploy.')
+        with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
+            out.write('skip=true\n')
+        return
     if not run_id.isdigit():
         raise RuntimeError('Invalid source run ID')
     run = gh('api', f'repos/{repo}/actions/runs/{run_id}')

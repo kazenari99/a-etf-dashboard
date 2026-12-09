@@ -46,12 +46,14 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: python .github/scripts/prepare_cloudflare.py
       - name: Deploy static dashboard
+        if: steps.prepare.outputs.skip != 'true'
         uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ env.CLOUDFLARE_ACCOUNT_ID }}
           command: pages deploy cf-public --project-name=${{ env.CLOUDFLARE_PROJECT }} --branch=main --commit-hash=${{ steps.prepare.outputs.commit_sha }}
       - name: Verify published homepage
+        if: steps.prepare.outputs.skip != 'true'
         env:
           SITE_URL: ${{ steps.prepare.outputs.site_url }}
         run: |

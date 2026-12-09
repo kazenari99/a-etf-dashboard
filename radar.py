@@ -569,6 +569,17 @@ def published_snapshot(url):
         return None
 
 
+def snapshot_is_current(payload=None, now=None):
+    """True when the cached snapshot already holds the latest completed session, fetched
+    fresh (no cached rows, not offline). Later scheduled runs then only re-render."""
+    payload = local_snapshot() if payload is None else payload
+    if not isinstance(payload, dict) or not payload.get('asof') or payload.get('offline'):
+        return False
+    if any(r.get('cached') for r in payload.get('rows', [])):
+        return False
+    return payload['asof'] >= completed_cutoff(now).isoformat()
+
+
 def local_snapshot():
     """Last published payload restored from the Actions cache (reports/etf_data.json)."""
     try:
@@ -754,5 +765,8 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--offline', action='store_true')
     parser.add_argument('--render', action='store_true')
+    parser.add_argument('--is-current', action='store_true', help='exit 0 if the cached snapshot is already up to date')
     args = parser.parse_args()
+    if args.is_current:
+        raise SystemExit(0 if snapshot_is_current() else 1)
     build(args.offline, args.render)
