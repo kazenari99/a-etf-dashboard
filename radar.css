@@ -449,6 +449,7 @@ h2 {
   stroke-dasharray: 4 4;
 }
 .dot {
+  stroke: var(--panel);
   cursor: pointer;
   transition:
     opacity 0.16s,
@@ -975,7 +976,12 @@ th.num {
   letter-spacing: 0.015em;
 }
 .data-quality.warning {
-  color: var(--amber);
+  margin-top: 14px;
+  padding: 10px 14px;
+  border: 1px solid var(--amber-line);
+  border-radius: 10px;
+  background: var(--amber-soft);
+  color: var(--text-2);
 }
 .control-row {
   margin-top: 16px;
@@ -1350,7 +1356,9 @@ th[aria-sort='descending']::after {
   th:nth-child(9),
   td:nth-child(9),
   th:nth-child(11),
-  td:nth-child(11) {
+  td:nth-child(11),
+  th:nth-child(12),
+  td:nth-child(12) {
     display: none;
   }
   .table-wrap th,
@@ -1370,7 +1378,8 @@ th[aria-sort='descending']::after {
   }
   .table-chip {
     font-size: 10px;
-    white-space: normal;
+    white-space: nowrap;
+    padding: 3px 6px;
   }
   .panel-head .chart-note {
     margin-top: 6px;
@@ -1898,4 +1907,54 @@ h1 {
 }
 .rank-change {
   color: var(--text-2);
+}
+.section-kicker {
+  letter-spacing: 0.04em;
+}
+/* Denser table: one ETF per compact row. */
+.table-wrap th,
+.table-wrap td {
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+.favorite {
+  font-size: 15px;
+  min-width: 28px;
+  padding: 2px 6px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--faint);
+}
+.favorite[aria-pressed='true'] {
+  color: var(--accent);
+  border-color: transparent;
+}
+.favorite:hover {
+  color: var(--text);
+}
+.ticker-name {
+  margin-top: 1px;
+}
+.weekly-rules {
+  margin-top: 12px;
+}
+.weekly-rules summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.weekly-rules summary:hover {
+  color: var(--text);
+}
+.weekly-rules .weekly-note {
+  margin-top: 8px;
+}
+.track-pending {
+  margin: 14px 0 6px;
+  padding: 18px;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  color: var(--muted);
+  font-size: 0.85rem;
+  text-align: center;
 }
