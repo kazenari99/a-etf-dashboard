@@ -1889,17 +1889,34 @@ h1 {
   gap: 10px;
 }
 .theme-toggle {
+  width: 36px;
   height: 36px;
-  padding: 0 12px;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: 50%;
   background: var(--panel);
   color: var(--text-2);
-  font-size: 0.82rem;
   cursor: pointer;
+}
+.theme-toggle svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.theme-toggle svg .fill {
+  fill: currentColor;
+  stroke: none;
 }
 .theme-toggle:hover {
   border-color: var(--line-strong);
+  color: var(--text);
 }
 .theme-toggle:focus-visible {
   outline: 2px solid var(--accent);
@@ -1957,4 +1974,18 @@ h1 {
   color: var(--muted);
   font-size: 0.85rem;
   text-align: center;
+}
+/* Phones: the icon sits at the right end of the title row instead of taking its own line. */
+@media (max-width: 720px) {
+  .topbar {
+    position: relative;
+  }
+  .brand {
+    padding-right: 46px;
+  }
+  .theme-toggle {
+    position: absolute;
+    top: 15px;
+    right: 0;
+  }
 }

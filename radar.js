@@ -559,7 +559,14 @@ function renderStaleness() {
   box.innerHTML = `<b>数据可能已过期</b>：页面数据截止 ${escapeHTML(payload.asof)}，按交易日历此时应已更新到 ${escapeHTML(s.expected)}，落后 ${s.lag} 个交易日。自动更新可能失败或延迟，周度清单与评分均以页面数据日期为准。${s.unknown.length ? `（${escapeHTML(s.unknown.join('、'))}年休市安排未收录，仅按工作日估算）` : ''}`;
 }
 // Appearance: follow the system, or a per-browser choice (auto -> light -> dark).
-const themeNames = { auto: '自动', light: '浅色', dark: '深色' };
+const themeNames = { auto: '跟随系统', light: '浅色', dark: '深色' };
+// Inline SVG (not text glyphs) so the icons render identically on every device.
+const themeIcons = {
+  auto: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" class="fill"/></svg>',
+  light:
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>',
+  dark: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.6A8 8 0 0 1 9.4 4a8 8 0 1 0 10.6 10.6z"/></svg>',
+};
 function currentTheme() {
   return document.documentElement.dataset.theme || 'auto';
 }
@@ -572,8 +579,9 @@ function setTheme(theme) {
   } catch (e) {}
   const button = document.getElementById('themeToggle');
   if (button) {
-    button.textContent = `外观 · ${themeNames[theme]}`;
+    button.innerHTML = themeIcons[theme];
     button.setAttribute('aria-label', `外观：${themeNames[theme]}，点击切换`);
+    button.title = `外观：${themeNames[theme]}`;
   }
 }
 function bindTheme() {
