@@ -132,7 +132,7 @@ function renderScatter() {
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   host.append(svg);
   if (!data.length) {
-    svg.innerHTML = `<text x="50%" y="50%" text-anchor="middle" fill="#718096">没有符合条件的 ETF</text>`;
+    svg.innerHTML = `<text x="50%" y="50%" text-anchor="middle" style="fill: var(--faint)">没有符合条件的 ETF</text>`;
     return;
   }
   const xs = data.map(x => x.r60 * 100),
@@ -206,9 +206,9 @@ function renderScatter() {
     dot.setAttribute('cx', xp(x.r60 * 100));
     dot.setAttribute('cy', yp(x.r20 * 100));
     dot.setAttribute('r', r);
-    dot.setAttribute('fill', `hsl(${350 + t * 150} 70% 57%)`);
+    // Weak -> strong 120-day return, mixed from the theme's down/up colours.
+    dot.style.fill = `color-mix(in oklab, var(--green) ${Math.round(t * 100)}%, var(--red))`;
     dot.setAttribute('fill-opacity', '.78');
-    dot.setAttribute('stroke', '#0d1420');
     dot.setAttribute('class', 'dot');
     dot.setAttribute('tabindex', '0');
     dot.setAttribute('role', 'button');
@@ -296,7 +296,7 @@ function openDrawer(x) {
     `结构失效参考 <b>${price(x.stop_ref)}</b>；当前至该位置约 <b>${pct(x.stop_pct)}</b>。`,
   ].map((text, i) => `<div class="trade-step"><i>0${i + 1}</i><div>${text}</div></div>`);
   $('#drawerContent').innerHTML = [
-    `<p class="section-kicker">ETF DETAIL</p><h2 class="detail-code">${x.ticker}</h2>`,
+    `<p class="section-kicker">ETF 详情</p><h2 class="detail-code">${x.ticker}</h2>`,
     `<p class="detail-meta">${etfName(x.ticker)}</p>`,
     `<p class="detail-meta">${escapeHTML(x.group)} · ${x.date || '无有效日期'} · ${x.cached ? '同源缓存' : '同花顺前复权日线'} · 收盘 ¥${price(x.close)}</p>`,
     `<div class="detail-score"><b>${scoreText(x.score)}</b><span>综合动量评分</span></div>`,
@@ -558,7 +558,33 @@ function renderStaleness() {
   box.hidden = false;
   box.innerHTML = `<b>数据可能已过期</b>：页面数据截止 ${escapeHTML(payload.asof)}，按交易日历此时应已更新到 ${escapeHTML(s.expected)}，落后 ${s.lag} 个交易日。自动更新可能失败或延迟，周度清单与评分均以页面数据日期为准。${s.unknown.length ? `（${escapeHTML(s.unknown.join('、'))}年休市安排未收录，仅按工作日估算）` : ''}`;
 }
+// Appearance: follow the system, or a per-browser choice (auto -> light -> dark).
+const themeNames = { auto: '自动', light: '浅色', dark: '深色' };
+function currentTheme() {
+  return document.documentElement.dataset.theme || 'auto';
+}
+function setTheme(theme) {
+  if (theme === 'auto') delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = theme;
+  try {
+    if (theme === 'auto') localStorage.removeItem('jade-theme');
+    else localStorage.setItem('jade-theme', theme);
+  } catch (e) {}
+  const button = document.getElementById('themeToggle');
+  if (button) {
+    button.textContent = `外观 · ${themeNames[theme]}`;
+    button.setAttribute('aria-label', `外观：${themeNames[theme]}，点击切换`);
+  }
+}
+function bindTheme() {
+  const order = ['auto', 'light', 'dark'];
+  setTheme(currentTheme());
+  document.getElementById('themeToggle')?.addEventListener('click', () => {
+    setTheme(order[(order.indexOf(currentTheme()) + 1) % order.length]);
+  });
+}
 function init() {
+  bindTheme();
   try {
     state.data = payload.rows;
     state.filtered = [...state.data];
@@ -695,6 +721,11 @@ function btText() {
   return t;
 }
 function trackPanel(tr) {
+  // Too few sessions for a meaningful curve: say so instead of drawing a near-empty chart.
+  const chart =
+    tr.days < 10
+      ? `<p class="track-pending">数据积累中：已跟踪 ${tr.days} 个交易日，满两周后显示净值曲线。</p>`
+      : navChart(tr.nav);
   const diff = tr.strategy.total - tr.benchmark.total;
   const verdict =
     diff >= 0
@@ -710,7 +741,7 @@ function trackPanel(tr) {
   const head =
     `<b>纸面跟踪 ${verdict}</b><span>自 ${escapeHTML(weekly.track_start)} 收盘信号起 · ${tr.weeks} 周 · 次日开盘成交` +
     ` · 已扣单边${(weekly.cost * 100).toFixed(1)}%成本</span>`;
-  return `<div class="track"><div class="track-head">${head}</div>${navChart(tr.nav)}<div class="track-legend">${legend.join('')}</div></div>`;
+  return `<div class="track"><div class="track-head">${head}</div>${chart}<div class="track-legend">${legend.join('')}</div></div>`;
 }
 function trackPending() {
   return (
@@ -782,9 +813,9 @@ function renderWeekly() {
         (lg.missing.length
           ? `<p class="weekly-note warn">记录中的 ${escapeHTML(lg.missing.join('、'))} 已不在观察池、没有价格，跟踪按剩余持仓等权计算。</p>`
           : '');
-  box.innerHTML = `<div class="panel-head"><div><p class="section-kicker">WEEKLY PICKS · 250日高点轮动 v2</p><h2>${title}</h2></div><span class="badge">前${weekly.top_n}名 · 等权 · 每周一次</span></div>
+  box.innerHTML = `<div class="panel-head"><div><p class="section-kicker">周度清单 · 250日高点轮动 v2</p><h2>${title}</h2></div><span class="badge">前${weekly.top_n}名 · 等权 · 每周一次</span></div>
   ${trades}<div class="pick-grid">${cards}</div>${concNote}${premNote}${prov}${track}${ledgerNote}
-  <p class="weekly-note muted">规则：每周最后一个交易日收盘后，在权益类ETF中按“${weekly.skip}个交易日前距250日最高收盘价的距离”选前5只，下一交易日开盘等权调仓。${escapeHTML(btText())}应按+5%～+12%的保守预期看待。观察池为事后挑选，以纸面跟踪为准。仅为规则计算结果，不构成投资建议。</p>`;
+  <details class="weekly-rules"><summary>规则与回测</summary><p class="weekly-note muted">每周最后一个交易日收盘后，在权益类ETF中按“${weekly.skip}个交易日前距250日最高收盘价的距离”选前5只，下一交易日开盘等权调仓。${escapeHTML(btText())}应按+5%～+12%的保守预期看待。观察池为事后挑选，以纸面跟踪为准。仅为规则计算结果，不构成投资建议。</p></details>`;
   box
     .querySelectorAll('.pick-card')
     .forEach(b => b.addEventListener('click', () => openDrawer(state.data.find(x => x.ticker === b.dataset.code))));
