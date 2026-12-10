@@ -110,13 +110,15 @@ python -m http.server 8766 --bind 127.0.0.1
 
 ## 每日自动更新与发布
 
-GitHub Actions 工作日在北京时间 16:23、19:47、23:17 各触发一次（GitHub 的定时任务常延迟数小时甚至漏跑，所以错开分钟、多次触发）；已拿到当天数据后，之后的触发只重绘、不再调用 API（`python radar.py --is-current`）。手动运行也会抓取更新。推送main时优先用Actions缓存中的上一批数据 `--render` 重绘、不调用API；缓存缺失、观察池有变更或有效样本不足时自动改为联网抓取。仓库Secret名为`HITHINK_API_KEY`；密钥只在抓取步骤注入，不出现在网页、JSON、代码、日志或缓存中。不要在前端调用带key的API。
+GitHub Actions 工作日在北京时间 16:23、19:47、23:17 各定时触发一次。GitHub 的定时任务常延迟 8–13 小时甚至整天漏跑，所以另有 Cloudflare Worker（`cloudflare/trigger-worker/`）在工作日北京时间 16:23、19:47 通过 GitHub API 以 `workflow_dispatch` 触发同一工作流；部署步骤（创建仅限本仓库、`Actions: Read and write` 的细粒度 token，`wrangler secret put GITHUB_TOKEN`，`wrangler deploy`）见 [该目录 README](cloudflare/trigger-worker/README.md)。
+
+定时与 `workflow_dispatch` 触发在缓存已含最新交易日数据时直接跳过（`python radar.py --is-current`），所以 GitHub 定时和 Worker 重复触发每天只发布一次。手动运行若必须重新抓取，在 Run workflow 中勾选 `force`（默认关闭）。推送main时，缓存已是最新交易日则用 `--render` 重绘、不调用API；缓存过期（例如定时漏跑）或缺失时联网抓取，推送也能补上落后的数据；重绘失败（观察池有变更或有效样本不足）时同样改为联网抓取。仓库Secret名为`HITHINK_API_KEY`；密钥只在抓取步骤注入，不出现在网页、JSON、代码、日志或缓存中。不要在前端调用带key的API。
 
 首页：[JADE PULSE](https://jade-a.pages.dev/)。Pages只上传根路径首页，不再发布旧的 `/reports/etf_dashboard.html` 路径。每次联网运行按时间归档；Actions研究归档保留90天。本地归档路径`archive/YYYY-MM-DD/HHMMSS/`。源不可用且无足够缓存时发布失败，保留线上上一版。
 
 运行监控：
 
-- 定时或手动运行失败时，工作流会创建或更新 Issue「[自动更新失败] ETF 看板每日发布」，下次成功后自动关闭。
+- 定时、Worker 或手动触发的运行失败时，工作流会创建或更新 Issue「[自动更新失败] ETF 看板每日发布」，下次成功后自动关闭。
 - 页面打开时按内嵌的交易日历自行判断：北京时间21:00后仍没有当天数据，或落后一个以上交易日，顶部显示“数据可能已过期”。
 - `trading_calendar.py` 缺少当年的休市安排，或12月起缺少下一年的，工作流会开 Issue 提醒，页面运行记录也会显示。2027年的休市日按国务院通知（国办发明电〔2026〕10号）推算，交易所12月公布休市通知后需核对，并把该年从 `PROVISIONAL` 中移除。
 - 新的周度清单记录推送失败时（例如 main 开启了分支保护），工作流会开 Issue 提醒。

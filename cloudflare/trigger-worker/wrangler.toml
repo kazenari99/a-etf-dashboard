@@ -1,0 +1,16 @@
+name = "a-etf-dashboard-trigger"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = false
+
+# UTC. Weekdays at Beijing 16:23 and 19:47 (after the A-share close).
+# The workflow skips a dispatch once today's snapshot is published, so extra runs are cheap.
+[triggers]
+crons = ["23 8 * * 1-5", "47 11 * * 1-5"]
+
+[vars]
+GITHUB_REPO = "kazenari99/a-etf-dashboard"
+WORKFLOW = "pages.yml"
+REF = "main"
+
+# GITHUB_TOKEN is a secret: `wrangler secret put GITHUB_TOKEN`. Never put it here.
