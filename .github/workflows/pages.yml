@@ -19,17 +19,19 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 35
+    # Read-only: this job installs third-party packages and runs the test suite, so it must not
+    # hold a token that can push. The ledger is committed by the separate commit-ledger job.
     permissions:
-      contents: write   # commit track/ledger.json (append-only weekly picks)
+      contents: read
       pages: write
     outputs:
       calendar_missing: ${{ steps.calendar.outputs.missing }}
-      ledger_push: ${{ steps.ledger.outputs.push }}
       skip: ${{ steps.plan.outputs.skip }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
@@ -76,28 +78,23 @@ jobs:
           # actions/cache@v4 has no cache-matched-key output, so test for the restored files.
           have_cache=false
           if [ -f data_cache/hithink_klines.json ] && [ -f reports/etf_data.json ]; then have_cache=true; fi
-          if [ "$EVENT_NAME" = "push" ] && $have_cache && python radar.py --render; then
-            echo "Re-rendered cached snapshot without calling the API"
-          else
-            python radar.py
+          if [ "$EVENT_NAME" = "push" ] && $have_cache; then
+            if python radar.py --render; then
+              echo "Re-rendered cached snapshot without calling the API"
+              exit 0
+            fi
+            echo "::warning::Re-render from the cached snapshot failed (see the error above); falling back to a full API fetch"
           fi
-      # The ledger is the paper track's source of truth; keep it in git so history is auditable.
-      # Commits made with GITHUB_TOKEN do not trigger another workflow run.
-      - name: Commit paper-track ledger
-        id: ledger
+          python radar.py
+      # Hand the (possibly updated) ledger to commit-ledger; this job cannot push.
+      - name: Keep paper-track ledger for commit
         if: steps.plan.outputs.skip != 'true' && github.ref == 'refs/heads/main'
-        run: |
-          if [ -z "$(git status --porcelain -- track/ledger.json)" ]; then echo "push=unchanged" >> "$GITHUB_OUTPUT"; exit 0; fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add track/ledger.json
-          git commit -m "Record weekly picks ledger ($(date -u +%F))"
-          for i in 1 2 3; do
-            if git pull --rebase origin main && git push origin HEAD:main; then echo "push=ok" >> "$GITHUB_OUTPUT"; exit 0; fi
-            sleep $((i * 10))
-          done
-          echo "push=failed" >> "$GITHUB_OUTPUT"
-          echo "::warning::Could not push track/ledger.json; the next run will try again"
+        uses: actions/upload-artifact@v7
+        with:
+          name: ledger-${{ github.run_id }}
+          path: track/ledger.json
+          retention-days: 1
+          if-no-files-found: ignore
       - name: Archive research run
         if: steps.plan.outputs.skip != 'true'
         uses: actions/upload-artifact@v7
@@ -117,6 +114,44 @@ jobs:
         if: steps.plan.outputs.skip != 'true'
         with:
           path: public
+  # The ledger is the paper track's source of truth; keep it in git so history is auditable.
+  # Only this job can push, and it runs no project code or third-party packages.
+  # Commits made with GITHUB_TOKEN do not trigger another workflow run.
+  commit-ledger:
+    needs: build
+    if: needs.build.outputs.skip != 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    outputs:
+      push: ${{ steps.commit.outputs.push }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/download-artifact@v7
+        with:
+          name: ledger-${{ github.run_id }}
+          path: ledger-new
+        continue-on-error: true
+      - name: Commit paper-track ledger
+        id: commit
+        run: |
+          if [ ! -f ledger-new/ledger.json ]; then echo "push=unchanged" >> "$GITHUB_OUTPUT"; exit 0; fi
+          mkdir -p track && cp ledger-new/ledger.json track/ledger.json
+          if [ -z "$(git status --porcelain -- track/ledger.json)" ]; then echo "push=unchanged" >> "$GITHUB_OUTPUT"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add track/ledger.json
+          git commit -m "Record weekly picks ledger ($(date -u +%F))"
+          for i in 1 2 3; do
+            if git pull --rebase origin main && git push origin HEAD:main; then echo "push=ok" >> "$GITHUB_OUTPUT"; exit 0; fi
+            sleep $((i * 10))
+          done
+          echo "push=failed" >> "$GITHUB_OUTPUT"
+          echo "::warning::Could not push track/ledger.json; the next run will try again"
   deploy:
     if: needs.build.outputs.skip != 'true'
     permissions:
@@ -134,7 +169,7 @@ jobs:
   # Scheduled/manual runs: open (or update) an issue when publishing fails, close it on the
   # next success; also flag a missing trading-calendar year and a ledger that could not be pushed.
   notify:
-    needs: [build, deploy]
+    needs: [build, deploy, commit-ledger]
     if: ${{ always() && github.event_name != 'push' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -147,7 +182,7 @@ jobs:
       BUILD: ${{ needs.build.result }}
       DEPLOY: ${{ needs.deploy.result }}
       CALENDAR_MISSING: ${{ needs.build.outputs.calendar_missing }}
-      LEDGER_PUSH: ${{ needs.build.outputs.ledger_push }}
+      LEDGER_PUSH: ${{ needs.commit-ledger.outputs.push }}
       SKIP: ${{ needs.build.outputs.skip }}
     steps:
       - name: Report pipeline health

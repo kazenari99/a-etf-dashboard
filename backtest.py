@@ -25,7 +25,7 @@ import pandas as pd
 import model
 import radar
 import strategy
-from universe import ASSET_CLASS, CLUSTERS, ETF_GROUPS, UNIVERSE_VERSION
+from universe import ALL_CODES, ASSET_CLASS, CLUSTERS, UNIVERSE_VERSION
 
 ROOT = Path(__file__).resolve().parent
 CACHE = ROOT / 'data_cache/backtest_klines.json'
@@ -65,7 +65,7 @@ def fetch(years=5):
     days = 365 * years - 2  # API window is at most 5 natural years
     start = dt.datetime.combine(cutoff - dt.timedelta(days=days), dt.time(), radar.TZ)
     end = dt.datetime.combine(cutoff, dt.time(23, 59, 59), radar.TZ)
-    codes = [c for items in ETF_GROUPS.values() for c, _ in items]
+    codes = list(ALL_CODES)
     entries = {}
     batch = True
     for i in range(0, len(codes), 10):

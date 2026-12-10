@@ -252,6 +252,31 @@ class RadarTests(unittest.TestCase):
         self.assertFalse(radar.snapshot_is_current(dict(fresh, offline=True), now))
         self.assertFalse(radar.snapshot_is_current({}, now))
 
+    def test_dropped_connection_is_retried(self):
+        import http.client
+
+        class Ok:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+            def read(self, *a):
+                return b'{"code": 0, "data": {}}'
+
+        calls = [http.client.RemoteDisconnected('closed'), ConnectionResetError(), Ok()]
+
+        def fake(*a, **k):
+            item = calls.pop(0)
+            if isinstance(item, Exception):
+                raise item
+            return item
+
+        with patch.object(radar.urllib.request, 'urlopen', side_effect=fake), patch.object(radar.time, 'sleep'):
+            self.assertEqual(radar.api_get('/x', {}, 'k')['code'], 0)
+        self.assertEqual(calls, [])
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -143,6 +143,9 @@ MARKET[CASH_ETF[0]] = '境内'
 
 # Cross-border ETFs trade at a premium/discount to NAV; the page shows it next to momentum.
 CROSS_BORDER = [code for g in ('港股', '海外') for code, _ in ETF_GROUPS[g]]
+# Every listed ETF in display order, and the subset ranked by the model and the weekly rule.
+ALL_CODES = [code for items in ETF_GROUPS.values() for code, _ in items]
+EQUITY_CODES = [code for code in ALL_CODES if ASSET_CLASS.get(code, 'equity') == 'equity']
 
 # Overlapping exposures: pairs with daily-return correlation >= 0.95 over the 250 sessions
 # to 2026-11-20 (backtest.py section 6). Shown in the detail drawer; used by the backtest's
