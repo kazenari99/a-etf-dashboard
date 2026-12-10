@@ -29,13 +29,12 @@
   --backdrop: rgba(31, 30, 28, 0.32);
   --green-deep: var(--green);
   --radius: 14px;
-  --serif: "Iowan Old Style", Charter, "Source Serif 4", "Noto Serif SC",
-    "Songti SC", STSong, Georgia, serif;
+  --serif: 'Iowan Old Style', Charter, 'Source Serif 4', 'Noto Serif SC', 'Songti SC', STSong, Georgia, serif;
 }
 /* Claude-style warm palette: light by default, dark from the system setting unless the
    viewer picked a theme (data-theme on <html>, set by the toggle). */
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
+  :root:not([data-theme='light']) {
     color-scheme: dark;
     --bg: #1f1e1c;
     --panel: #272624;
@@ -66,7 +65,7 @@
     --backdrop: rgba(0, 0, 0, 0.5);
   }
 }
-:root[data-theme="dark"] {
+:root[data-theme='dark'] {
   color-scheme: dark;
   --bg: #1f1e1c;
   --panel: #272624;
@@ -112,9 +111,9 @@ body {
     ui-sans-serif,
     -apple-system,
     BlinkMacSystemFont,
-    "Segoe UI",
-    "PingFang SC",
-    "Microsoft YaHei",
+    'Segoe UI',
+    'PingFang SC',
+    'Microsoft YaHei',
     sans-serif;
   font-size: 16px;
   line-height: 1.5;
@@ -849,10 +848,7 @@ select:focus-visible,
 }
 .heat-row {
   display: grid;
-  grid-template-columns: minmax(140px, 1.6fr) repeat(3, minmax(70px, 1fr)) minmax(
-      90px,
-      1fr
-    );
+  grid-template-columns: minmax(140px, 1.6fr) repeat(3, minmax(70px, 1fr)) minmax(90px, 1fr);
   gap: 10px;
   align-items: center;
   width: 100%;
@@ -944,16 +940,16 @@ select:focus-visible,
   font-size: 11px;
   color: var(--muted);
 }
-button[aria-pressed="true"] {
+button[aria-pressed='true'] {
   border-color: var(--green);
   color: var(--green);
 }
-th[aria-sort="ascending"]::after {
-  content: " ↑";
+th[aria-sort='ascending']::after {
+  content: ' ↑';
   color: var(--green);
 }
-th[aria-sort="descending"]::after {
-  content: " ↓";
+th[aria-sort='descending']::after {
+  content: ' ↓';
   color: var(--green);
 }
 .table-section {
@@ -1525,7 +1521,7 @@ h1 {
   box-shadow: 0 0 0 3px var(--green-soft);
 }
 .kpi-card::after {
-  content: "";
+  content: '';
   position: absolute;
   right: -20px;
   bottom: -42px;
@@ -1612,7 +1608,7 @@ h1 {
   background: transparent;
   color: var(--faint);
 }
-.favorite[aria-pressed="true"] {
+.favorite[aria-pressed='true'] {
   color: var(--accent);
   border-color: transparent;
 }
