@@ -99,6 +99,36 @@ class LedgerTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 ledger.load(path)
 
+    def test_incomplete_fetch_does_not_freeze_picks(self):
+        """A week-end run where one equity ETF fell back to stale cache must not append picks."""
+        d = self.ends[-1]
+        cut = {k: dict(v, rows=[r for r in v['rows'] if r['date'] <= d]) for k, v in self.entries.items()}
+        with patch.object(radar, 'ASSET_CLASS', {}):
+            full = ledger.empty()
+            radar.analyze_full(cut, full)
+            top = full['entries'][-1]['picks'][0]['ticker']
+            stale = {
+                k: dict(v, rows=v['rows'][:-1] if k == top else v['rows'], cached=k == top) for k, v in cut.items()
+            }
+            book = ledger.empty()
+            with patch.object(radar, 'EQUITY_CODES', list(cut)):
+                *_, weekly = radar.analyze_full(stale, book)
+        self.assertNotIn(d, ledger.holdings(book))  # deferred, not recorded
+        self.assertTrue(weekly['ledger']['deferred'])
+        with patch.object(radar, 'ASSET_CLASS', {}), patch.object(radar, 'EQUITY_CODES', list(cut)):
+            radar.analyze_full(cut, book)  # a later run with complete data records it
+        self.assertEqual(ledger.holdings(book)[d], ledger.holdings(full)[d])
+
+    def test_recorded_weeks_outside_window_are_reported(self):
+        book = ledger.empty()
+        with patch.object(radar, 'ASSET_CLASS', {}):
+            radar.analyze_full(self.entries, book)
+            old = dict(book['entries'][0], signal_date='2020-01-03', trade_date='2020-01-06')
+            book['entries'].insert(0, old)
+            with patch.object(strategy, 'TRACK_START', '2020-01-03'):
+                *_, weekly = radar.analyze_full(self.entries, book)
+        self.assertEqual(weekly['ledger']['outside_window'], ['2020-01-03'])
+
 
 if __name__ == '__main__':
     unittest.main()

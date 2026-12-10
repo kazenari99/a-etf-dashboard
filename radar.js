@@ -820,6 +820,12 @@ function renderWeekly() {
           : '') +
         (lg.missing.length
           ? `<p class="weekly-note warn">记录中的 ${escapeHTML(lg.missing.join('、'))} 已不在观察池、没有价格，跟踪按剩余持仓等权计算。</p>`
+          : '') +
+        (lg.deferred
+          ? '<p class="weekly-note warn">本周清单暂未写入记录：部分ETF本次未能取得最新行情，用的是缓存。为避免把不完整的排名永久记下，等当天稍后数据完整时再记录。</p>'
+          : '') +
+        (lg.outside_window?.length
+          ? `<p class="weekly-note warn">有 ${lg.outside_window.length} 周记录（最早 ${escapeHTML(lg.outside_window[0])}）超出本次抓取的历史窗口，纸面跟踪暂未计入这些周，需要分段抓取历史或保存净值。</p>`
           : '');
   box.innerHTML = `<div class="panel-head"><div><p class="section-kicker">周度清单 · 250日高点轮动 v2</p><h2>${title}</h2></div><span class="badge">前${weekly.top_n}名 · 等权 · 每周一次</span></div>
   ${trades}<div class="pick-grid">${cards}</div>${concNote}${premNote}${prov}${track}${ledgerNote}

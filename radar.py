@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import http.client
 import json
 import math
 import os
@@ -22,11 +23,13 @@ import strategy
 import trading_calendar
 from universe import (
     ADDED,
+    ALL_CODES,
     ASSET_CLASS,
     CASH_ETF,
     CLUSTER_OF,
     CLUSTERS,
     CROSS_BORDER,
+    EQUITY_CODES,
     ETF_GROUPS,
     MARKET,
     UNIVERSE_VERSION,
@@ -52,6 +55,9 @@ MIN_COVERAGE = 0.9
 PUBLISHED_URLS = ('https://jade-a.pages.dev/', 'https://kazenari99.github.io/a-etf-dashboard/')
 USER_AGENT = 'ETF-Momentum-Radar/1.0'
 AUTH_API_CODES = (2001, 2003)
+# Dropped connections surface as http.client errors, not URLError, when the server hangs up
+# before or during the response; retry them like timeouts. (HTTPError is handled first.)
+RETRYABLE_NETWORK_ERRORS = (urllib.error.URLError, TimeoutError, ConnectionError, http.client.HTTPException)
 
 
 def api_key():
@@ -107,13 +113,15 @@ def api_get(path, params, key, attempts=4):
             if exc.code in (401, 403):
                 raise AuthError(f'同花顺认证失败 HTTP {exc.code}；请检查 HITHINK_API_KEY。') from None
             if exc.code not in (429, 500, 502, 503, 504) or last:
-                raise RuntimeError(f'HTTP {exc.code}') from None
+                raise RuntimeError(f'HTTP {exc.code}（{path}）') from None
         except json.JSONDecodeError:
             if last:
                 raise RuntimeError('同花顺返回内容无法解析') from None
-        except (urllib.error.URLError, TimeoutError):
+        except RETRYABLE_NETWORK_ERRORS as exc:
             if last:
-                raise RuntimeError('同花顺连接超时或网络不可用') from None
+                raise RuntimeError(
+                    f'同花顺连接中断或超时（{type(exc).__name__}，{path}，已尝试 {attempts} 次）'
+                ) from None
         time.sleep(2**attempt + random.uniform(0, 0.5))
     raise RuntimeError('同花顺请求失败')
 
@@ -324,7 +332,9 @@ def analyze_full(entries, book=None):
         for code, name in items
     ]
     rows.sort(key=lambda r: r['score'] if r['score'] is not None else -math.inf, reverse=True)
-    weekly = weekly_summary(panel, latest, book) if panel is not None else None
+    # Only freeze a week's picks when every equity ETF was fetched fresh this run.
+    complete = not any(entries.get(c, {}).get('cached') for c in EQUITY_CODES)
+    weekly = weekly_summary(panel, latest, book, record=complete) if panel is not None else None
     return rows, latest, regime, weekly
 
 
@@ -373,12 +383,14 @@ def index_overview(panel, latest):
     return out
 
 
-def weekly_summary(panel, latest, book=None):
+def weekly_summary(panel, latest, book=None, record=True):
     """Weekly picks with the trades they imply, plus the paper track (see strategy.py).
 
     picks: chosen at `rebalance_date` close by the v2 signal, traded at the next open.
     trades: what that rebalance sells/buys versus the previous week's picks.
-    With a ledger, recorded picks win over recomputed ones for past weeks and the track."""
+    With a ledger, recorded picks win over recomputed ones for past weeks and the track.
+    record=False (some equity ETF fell back to cache) shows the picks but does not append
+    them, because the append-only ledger would freeze a ranking made on incomplete data."""
     cal = list(panel['close'].index)
     ends = strategy.week_ends(cal)
     sig = strategy.signal(panel)
@@ -390,7 +402,7 @@ def weekly_summary(panel, latest, book=None):
     reb = latest if is_end else (past[-1] if past else None)
     if reb is None:
         return None
-    if book is not None:
+    if book is not None and record:
         ledger.update(book, panel, ASSET_CLASS, latest, UNIVERSE_VERSION, sig=sig)
     held = ledger.holdings(book) if book is not None else {}
     prev = [d for d in ends if d < reb]
@@ -439,6 +451,8 @@ def weekly_summary(panel, latest, book=None):
     )
     out['added'], out['removed'] = out['buy'], out['sell']  # kept for older page scripts
     fixed = {d: c for d, c in held.items() if d >= strategy.TRACK_START} or None
+    # simulate() can only use recorded weeks inside the fetched window; never drop them silently.
+    outside = sorted(d for d in (fixed or {}) if d not in panel['close'].index)
     sim = strategy.simulate(panel, ASSET_CLASS, strategy.TRACK_START, sig=sig, fixed=fixed)
     out['ledger'] = dict(
         source='ledger' if fixed else 'recomputed',
@@ -446,6 +460,8 @@ def weekly_summary(panel, latest, book=None):
         late=[e['signal_date'] for e in (book or {}).get('entries', []) if e.get('recorded_after_trade')],
         mismatches=ledger.mismatches(book, panel, ASSET_CLASS, sig=sig) if book is not None else [],
         missing=sorted({c for _, c in sim['missing']}),
+        deferred=book is not None and not record and reb not in held,
+        outside_window=outside,
     )
     legacy = strategy.simulate(panel, ASSET_CLASS, strategy.TRACK_START, sig=nh)
     if len(sim['returns']):
@@ -661,7 +677,7 @@ def check_coverage(rows):
 def build(offline=False, render=False):
     cache = json.loads(CACHE.read_text()) if CACHE.exists() else {}
     if render:
-        missing = [c for items in ETF_GROUPS.values() for c, _ in items if not cache.get(c, {}).get('rows')]
+        missing = [c for c in ALL_CODES if not cache.get(c, {}).get('rows')]
         if missing:
             raise RuntimeError(f'缓存缺少 {len(missing)} 只观察池ETF，无法离线重绘，请联网运行。')
         if len(cache.get(BENCHMARK, {}).get('rows', [])) < strategy.LOOKBACK + 10:
@@ -681,7 +697,7 @@ def build(offline=False, render=False):
     entries = {}
     errors = []
     key = None if offline else api_key()
-    tasks = [c for items in ETF_GROUPS.values() for c, _ in items] + [CASH_ETF[0]]
+    tasks = [*ALL_CODES, CASH_ETF[0]]
     for i, code in enumerate(tasks, 1):
         old = cache.get(code, {})
         entry = dict(old, cached=True) if old.get('rows') else dict(rows=[], source='同花顺金融API', cached=False)

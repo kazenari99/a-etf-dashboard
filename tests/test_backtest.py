@@ -42,7 +42,7 @@ class BacktestTests(unittest.TestCase):
             patch.object(backtest, 'CACHE') as cache,
         ):
             entries = backtest.fetch()
-        n = sum(len(v) for v in backtest.ETF_GROUPS.values())
+        n = len(backtest.ALL_CODES)
         self.assertEqual(call.call_count, math.ceil(n / 10))  # 10 codes per request
         self.assertEqual(len(entries), n)
         self.assertTrue(all(len(p['thscodes'].split(',')) <= 10 for (_, p, _), _ in call.call_args_list))
@@ -62,7 +62,7 @@ class BacktestTests(unittest.TestCase):
         ):
             entries = backtest.fetch()
         self.assertEqual(batch.call_count, 1)  # batch tried once, then abandoned
-        n = sum(len(v) for v in backtest.ETF_GROUPS.values())
+        n = len(backtest.ALL_CODES)
         self.assertEqual(one.call_count, n)
         self.assertEqual(len(entries), n)
 
