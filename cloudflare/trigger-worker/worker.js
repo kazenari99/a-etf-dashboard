@@ -32,7 +32,7 @@ async function dispatch(env, cron) {
       throw new Error(`dispatch failed: ${res.status} ${detail}`);
     }
     console.warn(`dispatch attempt ${attempt} failed: ${res.status} ${detail}`);
-    await new Promise((r) => setTimeout(r, attempt * 5000));
+    await new Promise(r => setTimeout(r, attempt * 5000));
   }
   throw new Error('dispatch failed after 3 attempts');
 }
