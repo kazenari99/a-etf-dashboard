@@ -539,7 +539,7 @@ function staleness(p, now = bjNow()) {
       const w = new Date(d + 'T00:00:00Z').getUTCDay();
       return w > 0 && w < 6 && !closed.has(d);
     };
-  // The daily run starts 19:00 Beijing time; allow until update_after before expecting today's bar.
+  // Today's bar counts as final from 20:00 Beijing; allow until update_after before expecting it.
   let expected = now.time >= (cal.update_after || '21:00') ? now.date : addDays(now.date, -1);
   while (!trading(expected)) expected = addDays(expected, -1);
   let lag = 0;

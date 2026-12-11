@@ -4,7 +4,7 @@ GitHub's `schedule` trigger is often 8–13 hours late and sometimes skips whole
 dashboard can fall behind. This Worker uses a Cloudflare Cron Trigger to call the GitHub API
 and dispatch `.github/workflows/pages.yml` on `main`:
 
-- 16:23 and 19:47 Beijing time, Monday–Friday (`23 8 * * 1-5`, `47 11 * * 1-5` UTC).
+- 20:31 and 22:13 Beijing time, Monday–Friday (`31 12 * * MON-FRI`, `13 14 * * MON-FRI` UTC), after the 20:00 data-ready time.
 
 The workflow skips a dispatched run when today's snapshot is already published, so the
 GitHub cron and this Worker together still publish at most once per trading day. The Worker

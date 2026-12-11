@@ -11,11 +11,11 @@ on:
   push:
     branches: [main]
   # GitHub delays (and sometimes drops) scheduled runs, worst at the top of the hour, so
-  # trigger three times after the close at off-hour minutes (Beijing 16:23, 19:47, 23:17).
+  # trigger three times at off-hour minutes after radar.DATA_READY (20:00 Beijing): 20:23, 21:47, 23:17.
   # Once a run has the day's data, the later ones stop without calling the API.
   schedule:
-    - cron: "23 8 * * 1-5"
-    - cron: "47 11 * * 1-5"
+    - cron: "23 12 * * 1-5"
+    - cron: "47 13 * * 1-5"
     - cron: "17 15 * * 1-5"
 permissions:
   contents: read

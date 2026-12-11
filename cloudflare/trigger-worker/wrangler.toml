@@ -3,10 +3,11 @@ main = "worker.js"
 compatibility_date = "2026-12-01"
 workers_dev = false
 
-# UTC. Weekdays at Beijing 16:23 and 19:47 (after the A-share close).
+# UTC. Weekdays at Beijing 20:31 and 22:13, after radar.DATA_READY (20:00) and staggered from
+# the GitHub crons. MON-FRI rather than 1-5: names are unambiguous whichever day is 1.
 # The workflow skips a dispatch once today's snapshot is published, so extra runs are cheap.
 [triggers]
-crons = ["23 8 * * 1-5", "47 11 * * 1-5"]
+crons = ["31 12 * * MON-FRI", "13 14 * * MON-FRI"]
 
 [vars]
 GITHUB_REPO = "kazenari99/a-etf-dashboard"
