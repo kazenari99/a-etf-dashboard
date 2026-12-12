@@ -70,10 +70,16 @@ def api_key():
     return value
 
 
+# Beijing time after which today's daily bar is treated as final. The exchange close is 15:00,
+# but when Tonghuashun finalises the bar is not documented; 20:00 leaves a wide margin, and the
+# append-only ledger must never freeze picks made on a provisional bar.
+DATA_READY = dt.time(20, 0)
+
+
 def completed_cutoff(now=None):
     now = now or dt.datetime.now(TZ)
     day = now.date()
-    if now.time() < dt.time(15, 15):
+    if now.time() < DATA_READY:
         day -= dt.timedelta(days=1)
     return trading_calendar.previous_trading_day(day)
 
@@ -660,7 +666,7 @@ def calendar_payload():
     return dict(
         holidays=sorted(d.isoformat() for d in trading_calendar.HOLIDAYS),
         known=sorted(trading_calendar._CLOSED),
-        update_after='21:00',
+        update_after='23:30',  # first trigger 20:23 plus GitHub's usual delay
     )
 
 

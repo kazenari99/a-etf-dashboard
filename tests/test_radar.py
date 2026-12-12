@@ -72,7 +72,9 @@ class RadarTests(unittest.TestCase):
     def test_incomplete_daily_bar_cutoff(self):
         now = dt.datetime(2026, 9, 23, 14, tzinfo=radar.TZ)
         self.assertEqual(radar.completed_cutoff(now), dt.date(2026, 9, 22))
-        self.assertEqual(radar.completed_cutoff(now.replace(hour=16)), dt.date(2026, 9, 23))
+        self.assertEqual(radar.completed_cutoff(now.replace(hour=16)), dt.date(2026, 9, 22))  # before 20:00
+        self.assertEqual(radar.completed_cutoff(now.replace(hour=19, minute=59)), dt.date(2026, 9, 22))
+        self.assertEqual(radar.completed_cutoff(now.replace(hour=20, minute=0)), dt.date(2026, 9, 23))
 
     def test_weekend_cutoff(self):
         self.assertEqual(radar.completed_cutoff(dt.datetime(2026, 9, 20, 16, tzinfo=radar.TZ)), dt.date(2026, 9, 18))

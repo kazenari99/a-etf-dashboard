@@ -191,6 +191,7 @@ function renderScatter() {
     line.setAttribute('class', 'zero-line');
     svg.append(line);
   });
+  const placed = [];
   const sorted = [...data].sort((a, b) => a.adtv20 - b.adtv20),
     labels = new Set(
       [...data]
@@ -224,15 +225,56 @@ function renderScatter() {
     dot.addEventListener('mousemove', moveTip);
     dot.addEventListener('mouseleave', hideTip);
     svg.append(dot);
-    if (labels.has(x.ticker)) {
-      const lab = document.createElementNS(svgNS, 'text');
-      lab.setAttribute('x', xp(x.r60 * 100) + r + 3);
-      lab.setAttribute('y', yp(x.r20 * 100) - r + 2);
-      lab.setAttribute('class', 'dot-label');
-      lab.textContent = x.ticker;
-      svg.append(lab);
-    }
+    if (labels.has(x.ticker)) placed.push({ x, cx: xp(x.r60 * 100), cy: yp(x.r20 * 100), r });
   });
+  placeLabels(svg, placed, W, H, m);
+}
+
+// Short display name for chart labels: drop the generic "ETF" so names stay compact
+// (e.g. 中证A500ETF -> 中证A500, 芯片ETF华夏 -> 芯片华夏).
+const shortName = ticker => (etfNames[ticker] || ticker).replace(/ETF/g, '') || ticker;
+
+// Label the highest-scoring dots by name. Try four spots around each dot and skip a label
+// whose every spot would overlap an earlier label or leave the plot: on a dense chart a
+// missing label beats an unreadable pile (hover/tap still shows every ETF).
+function placeLabels(svg, items, W, H, m) {
+  const boxes = [];
+  const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  items
+    .sort((a, b) => b.x.score - a.x.score)
+    .forEach(({ x, cx, cy, r }) => {
+      const lab = document.createElementNS(svgNS, 'text');
+      lab.setAttribute('class', 'dot-label');
+      lab.textContent = shortName(x.ticker);
+      svg.append(lab);
+      const { width: w, height: h } = lab.getBBox();
+      const spots = [
+        [cx + r + 3, cy - r + 2, 'start'],
+        [cx - r - 3, cy - r + 2, 'end'],
+        [cx + r + 3, cy + r + h - 2, 'start'],
+        [cx - r - 3, cy + r + h - 2, 'end'],
+      ];
+      const fit = spots
+        .map(([lx, ly, anchor]) => ({
+          lx,
+          ly,
+          anchor,
+          box: { x: anchor === 'end' ? lx - w : lx, y: ly - h + 3, w, h },
+        }))
+        .find(
+          s =>
+            s.box.x >= m.l &&
+            s.box.x + s.box.w <= W - 2 &&
+            s.box.y >= 0 &&
+            s.box.y + s.box.h <= H - m.b &&
+            !boxes.some(b => hit(b, s.box)),
+        );
+      if (!fit) return lab.remove();
+      lab.setAttribute('x', fit.lx);
+      lab.setAttribute('y', fit.ly);
+      lab.setAttribute('text-anchor', fit.anchor);
+      boxes.push(fit.box);
+    });
 }
 
 function tableRow(x) {
@@ -539,7 +581,7 @@ function staleness(p, now = bjNow()) {
       const w = new Date(d + 'T00:00:00Z').getUTCDay();
       return w > 0 && w < 6 && !closed.has(d);
     };
-  // The daily run starts 19:00 Beijing time; allow until update_after before expecting today's bar.
+  // Today's bar counts as final from 20:00 Beijing; allow until update_after before expecting it.
   let expected = now.time >= (cal.update_after || '21:00') ? now.date : addDays(now.date, -1);
   while (!trading(expected)) expected = addDays(expected, -1);
   let lag = 0;

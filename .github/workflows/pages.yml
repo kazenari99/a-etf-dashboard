@@ -1,14 +1,21 @@
 name: Publish ETF dashboard
 on:
+  # Also fired by the Cloudflare Worker in cloudflare/trigger-worker/ (GitHub's scheduler is
+  # unreliable). Dispatched runs skip like scheduled ones unless force is set.
   workflow_dispatch:
+    inputs:
+      force:
+        description: Refetch even if today's snapshot is already published
+        type: boolean
+        default: false
   push:
     branches: [main]
   # GitHub delays (and sometimes drops) scheduled runs, worst at the top of the hour, so
-  # trigger three times after the close at off-hour minutes (Beijing 16:23, 19:47, 23:17).
-  # Once a run has the day's data, the later ones only re-render without calling the API.
+  # trigger three times at off-hour minutes after radar.DATA_READY (20:00 Beijing): 20:23, 21:47, 23:17.
+  # Once a run has the day's data, the later ones stop without calling the API.
   schedule:
-    - cron: "23 8 * * 1-5"
-    - cron: "47 11 * * 1-5"
+    - cron: "23 12 * * 1-5"
+    - cron: "47 13 * * 1-5"
     - cron: "17 15 * * 1-5"
 permissions:
   contents: read
@@ -54,21 +61,28 @@ jobs:
             reports/etf_data.json
           key: etf-snapshot-v2-${{ github.run_id }}
           restore-keys: etf-snapshot-v2-
-      # Three scheduled triggers a day: once one has published the latest session, the later
-      # ones stop here, so the site (and Cloudflare) is updated once per trading day.
+      # Several triggers a day (GitHub cron + Cloudflare Worker dispatch): once one has published
+      # the latest session, the later ones stop here, so the site (and Cloudflare) is updated
+      # once per trading day. A manual dispatch with force=true always refetches.
       - name: Skip if today's snapshot is already published
         id: plan
         env:
           EVENT_NAME: ${{ github.event_name }}
+          FORCE: ${{ inputs.force }}
         run: |
-          if [ "$EVENT_NAME" = "schedule" ] && [ -f data_cache/hithink_klines.json ] && [ -f reports/etf_data.json ] && python radar.py --is-current; then
+          auto=false
+          if [ "$EVENT_NAME" = "schedule" ]; then auto=true; fi
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$FORCE" != "true" ]; then auto=true; fi
+          if $auto && [ -f data_cache/hithink_klines.json ] && [ -f reports/etf_data.json ] && python radar.py --is-current; then
             echo "skip=true" >> "$GITHUB_OUTPUT"
             echo "::notice::Latest session already published; nothing to update."
           else
             echo "skip=false" >> "$GITHUB_OUTPUT"
           fi
-      # Code pushes re-render the last fetched batch; schedule/manual runs fetch.
-      # Render falls back to a full fetch when the cache is missing or incomplete.
+      # Code pushes re-render the cached batch only when it already holds the latest session;
+      # otherwise (stale or missing cache, e.g. after dropped scheduled runs) they fetch, so a
+      # push also catches the site up. Schedule/dispatch runs that get here always fetch.
+      # Render falls back to a full fetch when it fails (incomplete cache, universe change).
       - name: Generate dashboard from Tonghuashun
         if: steps.plan.outputs.skip != 'true'
         env:
@@ -78,12 +92,14 @@ jobs:
           # actions/cache@v4 has no cache-matched-key output, so test for the restored files.
           have_cache=false
           if [ -f data_cache/hithink_klines.json ] && [ -f reports/etf_data.json ]; then have_cache=true; fi
-          if [ "$EVENT_NAME" = "push" ] && $have_cache; then
+          if [ "$EVENT_NAME" = "push" ] && $have_cache && python radar.py --is-current; then
             if python radar.py --render; then
               echo "Re-rendered cached snapshot without calling the API"
               exit 0
             fi
             echo "::warning::Re-render from the cached snapshot failed (see the error above); falling back to a full API fetch"
+          elif [ "$EVENT_NAME" = "push" ]; then
+            echo "::notice::Cached snapshot is missing or behind the latest session; fetching from the API"
           fi
           python radar.py
       # Hand the (possibly updated) ledger to commit-ledger; this job cannot push.

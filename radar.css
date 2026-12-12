@@ -366,6 +366,11 @@ h2 {
   font-size: 10px;
   font-weight: 650;
   pointer-events: none;
+  /* Outline in the panel colour so a name stays legible where it crosses dots or grid lines. */
+  paint-order: stroke;
+  stroke: var(--panel);
+  stroke-width: 3px;
+  stroke-linejoin: round;
 }
 .chart-note {
   color: var(--faint);

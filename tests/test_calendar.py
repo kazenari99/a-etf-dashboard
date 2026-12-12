@@ -12,7 +12,9 @@ class CalendarTests(unittest.TestCase):
             self.assertEqual(radar.completed_cutoff(now), dt.date(2026, 9, 30))
         # Before the close on the first session after the break, the last complete bar is still 9-30.
         self.assertEqual(radar.completed_cutoff(dt.datetime(2026, 10, 8, 10, tzinfo=radar.TZ)), dt.date(2026, 9, 30))
-        self.assertEqual(radar.completed_cutoff(dt.datetime(2026, 10, 8, 16, tzinfo=radar.TZ)), dt.date(2026, 10, 8))
+        # The bar counts as final only from DATA_READY (20:00): 16:00 still resolves to the last session.
+        self.assertEqual(radar.completed_cutoff(dt.datetime(2026, 10, 8, 16, tzinfo=radar.TZ)), dt.date(2026, 9, 30))
+        self.assertEqual(radar.completed_cutoff(dt.datetime(2026, 10, 8, 20, tzinfo=radar.TZ)), dt.date(2026, 10, 8))
 
     def test_single_day_holidays(self):
         self.assertEqual(radar.completed_cutoff(dt.datetime(2026, 6, 19, 16, tzinfo=radar.TZ)), dt.date(2026, 6, 18))
