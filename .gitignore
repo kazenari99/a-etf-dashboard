@@ -17,6 +17,7 @@ data_cache/hithink_klines.json
 data_cache/*.tmp
 track/*.tmp
 reports/backtest_synthetic.*
+reports/swing_synthetic.*
 
 # Generated on every run; published from the Actions workspace, not from git.
 index.html

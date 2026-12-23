@@ -15,4 +15,4 @@ ignore = [
 ]
 
 [tool.ruff.lint.isort]
-known-first-party = ["backtest", "ledger", "model", "radar", "strategy", "trading_calendar", "universe"]
+known-first-party = ["backtest", "ledger", "model", "radar", "strategy", "swing", "trading_calendar", "universe"]

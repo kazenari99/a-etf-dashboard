@@ -86,6 +86,10 @@ python backtest.py --synthetic # 合成数据，只用来检查流程
 
 也可以在 Actions 手动运行 **Momentum backtest**，报告会出现在运行摘要和 artifact 里。所有方案都在同一批样本上评估（权益类、121日对齐、20日均成交额≥2000万元）。报告包括20/5日 Rank IC（t 值按不重叠窗口计算）、五分位收益、前10超额与换手、分年度和分市场状态的结果、状态标签的区分度，以及高相关ETF对（用来核对 CLUSTERS）。只有20日 IC、Q5−Q1、前10超额同时改善，并且至少60%的年份 IC 更高，才判为“改善”。
 
+## 波段流程（研究）
+
+`swing.py` 把 Jeff Sun《My Trading Tools, Process & Routine》里能用日线量化的部分（ATR%距50日线倍数、入场距日低≤0.6ATR、每日≤3笔、不逆下降的200日线、三档止损、T+3保本、10日线卖出、固定比例风险）搬到本观察池，按A股T+1执行。研究用，不上页面，不影响周度清单。规则出处（原文/推断/猜测）和日线近似方法见 [docs/SWING.md](docs/SWING.md)；结果由 Actions 的 **Momentum backtest** 一并生成（`reports/swing.md`）。
+
 ## 本地运行
 
 需要 Python 3.11 及以上（仓库根目录有 `.python-version`，pyenv 会自动选用）。numpy/pandas 的版本锁定不支持更早的 Python。
