@@ -135,7 +135,7 @@ python -m http.server 8766 --bind 127.0.0.1
 
 ## 每日自动更新与发布
 
-当天日线以北京时间 20:00 为“已定稿”时点（`radar.DATA_READY`；收盘是 15:00，但同花顺何时定稿没有文档，留足余量，避免把未定稿数据写进只追加的纸面跟踪记录）。GitHub Actions 工作日在北京时间 20:23、21:47、23:17 各定时触发一次。GitHub 的定时任务常延迟 8–13 小时甚至整天漏跑，所以另有 Cloudflare Worker（`cloudflare/trigger-worker/`）在工作日北京时间 16:23、19:47 通过 GitHub API 以 `workflow_dispatch` 触发同一工作流；部署步骤（创建仅限本仓库、`Actions: Read and write` 的细粒度 token，`wrangler secret put GITHUB_TOKEN`，`wrangler deploy`）见 [该目录 README](cloudflare/trigger-worker/README.md)。
+当天日线以北京时间 20:00 为“已定稿”时点（`radar.DATA_READY`；收盘是 15:00，但同花顺何时定稿没有文档，留足余量，避免把未定稿数据写进只追加的纸面跟踪记录）。GitHub Actions 工作日在北京时间 20:23、21:47、23:17 各定时触发一次。GitHub 的定时任务常延迟 8–13 小时甚至整天漏跑，所以另有 Cloudflare Worker（`cloudflare/trigger-worker/`）在工作日北京时间 20:31、22:13 通过 GitHub API 以 `workflow_dispatch` 触发同一工作流；部署步骤（创建仅限本仓库、`Actions: Read and write` 的细粒度 token，`wrangler secret put GITHUB_TOKEN`，`wrangler deploy`）见 [该目录 README](cloudflare/trigger-worker/README.md)。
 
 定时与 `workflow_dispatch` 触发在缓存已含最新交易日数据时直接跳过（`python radar.py --is-current`），所以 GitHub 定时和 Worker 重复触发每天只发布一次。手动运行若必须重新抓取，在 Run workflow 中勾选 `force`（默认关闭）。推送main时，缓存已是最新交易日则用 `--render` 重绘、不调用API；缓存过期（例如定时漏跑）或缺失时联网抓取，推送也能补上落后的数据；重绘失败（观察池有变更或有效样本不足）时同样改为联网抓取。仓库Secret名为`HITHINK_API_KEY`；密钥只在抓取步骤注入，不出现在网页、JSON、代码、日志或缓存中。不要在前端调用带key的API。
 
@@ -160,7 +160,7 @@ python -m http.server 8766 --bind 127.0.0.1
 
 ## 外观与图标
 
-暖米色纸底、近黑墨字、淡玉色刻度尺；陶土橙只用来标周度清单里的内容和当前选中或指向的内容。涨绿跌红，红色偏冷，避免和陶土橙混淆。英文和数字用 Alegreya Sans（SIL Open Font License 1.1），裁剪成页面用到的字符后以 base64 存在 `fonts/alegreya-sans.css`，发布时由 `radar.publish()` 内嵌进页面，许可见 `fonts/alegreya-sans-OFL.txt`；中文用系统字体。
+暖米色纸底、近黑墨字、淡玉色刻度尺；陶土橙只用来标周度清单里的内容和当前选中或指向的内容。涨绿跌红，红色偏冷，避免和陶土橙混淆。标题用衬线体 Source Serif 4，中文配 Noto Serif SC；正文里的英文和数字用 Hanken Grotesk，中文用系统字体。三款都是开源字体（SIL Open Font License 1.1，许可在 `fonts/`），裁剪后以 base64 存在 `fonts/fonts.css`，发布时由 `radar.publish()` 内嵌进页面。标题字体只含标题和 ETF 名称用到的字；新增 ETF 带来新字时，`tests/test_docs.py` 会提示运行 `python fonts/build.py`。
 
 网站图标和页面左上角的品牌标记是草书“涨”字，字形取自开源字体志莽行（Zhi Mang Xing，Copyright The Zhi Mang Xing Project Authors，SIL Open Font License 1.1），已转成矢量路径内嵌在 `dashboard.html` 里，不加载字体文件。
 
