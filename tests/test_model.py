@@ -158,6 +158,83 @@ class ModelTests(unittest.TestCase):
         with patch.object(radar, 'api_get', return_value=payload):
             self.assertEqual(radar.request_nav('513100', 'k'), dict(date='2026-11-18', unit_nav=1.2))
 
+    def test_request_holdings_keeps_latest_report_sorted(self):
+        stamp = lambda d: int(pd.Timestamp(d, tz='Asia/Shanghai').timestamp() * 1000)
+        item = lambda name, weight, end, **k: dict(
+            thscode='600519.SH', stock_name=name, hold_ratio=weight, asset_type='stock', end_date_ms=stamp(end), **k
+        )
+        payload = dict(
+            code=0,
+            data=dict(
+                item=[
+                    item('乙', 5.123, '2026-09-30'),
+                    item('甲', 9.0, '2026-09-30'),
+                    item('旧', 50.0, '2026-06-30'),
+                    item('坏', None, '2026-09-30'),
+                ]
+            ),
+        )
+        with patch.object(radar, 'api_get', return_value=payload):
+            got = radar.request_holdings('515170', 'k')
+        self.assertEqual((got['date'], got['kind']), ('2026-09-30', 'stock'))
+        self.assertEqual([(i['name'], i['weight']) for i in got['items']], [('甲', 9.0), ('乙', 5.12)])
+
+    def test_request_holdings_no_data_is_an_answer_other_errors_are_not(self):
+        with patch.object(radar, 'api_get', side_effect=radar.APIError(3002)):
+            self.assertEqual(radar.request_holdings('518880', 'k'), dict(date=None, items=[]))
+        with patch.object(radar, 'api_get', side_effect=radar.APIError(5001)), self.assertRaises(radar.APIError):
+            radar.request_holdings('518880', 'k')
+
+    def test_refresh_holdings_is_weekly_and_survives_failures(self):
+        today = pd.Timestamp('2026-12-25').date()
+        a, b, c = radar.ALL_CODES[:3]
+        report = lambda date, checked: dict(date=date, kind='stock', items=[], checked=checked)
+        cache = {
+            a: dict(holdings=report('2026-09-30', '2026-12-20')),
+            b: dict(holdings=report('2026-09-30', '2026-12-01')),
+            c: dict(holdings=report('2026-09-30', '2026-12-01')),
+        }
+        entries = {code: {} for code in radar.ALL_CODES}
+        replies = {b: dict(date='2026-06-30', kind='stock', items=[])}
+        asked = []
+
+        def reply(code, key):
+            asked.append(code)
+            if code in replies:
+                return replies[code]
+            raise radar.AuthError('HTTP 403')
+
+        with patch.object(radar, 'request_holdings', side_effect=reply), patch.object(radar.time, 'sleep'):
+            failed = radar.refresh_holdings(entries, cache, 'k', today)
+        self.assertNotIn(a, asked)  # checked five days ago
+        # An older report than the one already held never replaces it.
+        self.assertEqual(entries[b]['holdings'], report('2026-09-30', '2026-12-25'))
+        self.assertEqual(entries[c]['holdings'], cache[c]['holdings'])
+        self.assertEqual(failed, radar.ALL_CODES[2:])
+        self.assertEqual(len(asked), 4)  # b, then three failures in a row end the attempt
+
+    def test_holdings_payload_hides_stale_and_impossible_reports(self):
+        codes = radar.ALL_CODES[:5]
+        held = lambda date, *weights: dict(
+            holdings=dict(date=date, kind='stock', items=[dict(code='', name='甲', weight=w) for w in weights])
+        )
+        entries = dict(
+            zip(
+                codes,
+                [
+                    held('2026-09-30', 60.0, 9.5),
+                    held('2021-09-30', 98.1),
+                    held('2026-09-30', 85.7, 85.7),
+                    held(None),
+                    {},
+                ],
+                strict=True,
+            )
+        )
+        shown = radar.holdings_payload(entries, '2026-12-25')
+        self.assertEqual([shown.get(c, {}).get('status') for c in codes], ['ok', 'stale', 'invalid', 'none', None])
+        self.assertNotIn('items', shown[codes[1]])
+
 
 if __name__ == '__main__':
     unittest.main()

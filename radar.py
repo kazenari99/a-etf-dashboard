@@ -55,6 +55,13 @@ MIN_COVERAGE = 0.9
 PUBLISHED_URLS = ('https://jade-a.pages.dev/', 'https://kazenari99.github.io/a-etf-dashboard/')
 USER_AGENT = 'ETF-Momentum-Radar/1.0'
 AUTH_API_CODES = (2001, 2003)
+NO_DATA_API_CODE = 3002
+# Holdings come from quarterly reports, so asking once a week is enough. The latest report is
+# at most about four months old when the next one is due; anything older than this was abandoned
+# by the source (it still returns a 2021 report for one ETF) and is not shown.
+HOLDINGS_RECHECK_DAYS = 7
+HOLDINGS_MAX_AGE_DAYS = 200
+HOLDINGS_MAX_TOTAL = 105  # percent of NAV; more means duplicated or broken records
 # Dropped connections surface as http.client errors, not URLError, when the server hangs up
 # before or during the response; retry them like timeouts. (HTTPError is handled first.)
 RETRYABLE_NETWORK_ERRORS = (urllib.error.URLError, TimeoutError, ConnectionError, http.client.HTTPException)
@@ -177,9 +184,90 @@ def request_nav(code, key):
     if not items:
         raise ValueError('无净值数据')
     item = max(items, key=lambda i: i['nav_date'])
+    return dict(date=ms_date(item['nav_date']), unit_nav=float(item['unit_nav']))
+
+
+def ms_date(value):
+    return dt.datetime.fromtimestamp(value / 1000, TZ).date().isoformat()
+
+
+def request_holdings(code, key):
+    """Largest positions in the latest periodic report (the source lists ten at most).
+    Empty items: the source has no securities disclosure, as for commodity ETFs."""
+    try:
+        p = api_get('/api/fund/portfolio/holdings', dict(thscode=thscode_of(code)), key, attempts=2)
+    except APIError as exc:
+        if exc.code != NO_DATA_API_CODE:
+            raise
+        p = {}
+    valid = [
+        i
+        for i in (p.get('data') or {}).get('item') or []
+        if i.get('stock_name')
+        and isinstance(i.get('end_date_ms'), (int, float))
+        and isinstance(i.get('hold_ratio'), (int, float))
+        and math.isfinite(i['hold_ratio'])
+        and i['hold_ratio'] > 0
+    ]
+    if not valid:
+        return dict(date=None, items=[])
+    latest = max(i['end_date_ms'] for i in valid)
+    items = sorted((i for i in valid if i['end_date_ms'] == latest), key=lambda i: -i['hold_ratio'])
     return dict(
-        date=dt.datetime.fromtimestamp(item['nav_date'] / 1000, TZ).date().isoformat(), unit_nav=float(item['unit_nav'])
+        date=ms_date(latest),
+        kind=items[0].get('asset_type'),
+        items=[
+            dict(code=i.get('thscode') or '', name=i['stock_name'], weight=round(float(i['hold_ratio']), 2))
+            for i in items
+        ],
     )
+
+
+def refresh_holdings(entries, cache, key, today):
+    """Weekly and best effort: a failure keeps the previous report and never stops publishing,
+    not even an authorisation error, because by now the price endpoint has accepted the key.
+    Returns the codes that could not be refreshed."""
+    failed, streak = [], 0
+    for code in ALL_CODES:
+        old = cache.get(code, {}).get('holdings')
+        if old:
+            entries[code]['holdings'] = old
+            if (today - dt.date.fromisoformat(old['checked'])).days < HOLDINGS_RECHECK_DAYS:
+                continue
+        if streak >= 3:  # the endpoint itself is down; do not wait for every remaining ETF
+            failed.append(code)
+            continue
+        try:
+            fresh = request_holdings(code, key)
+            streak = 0
+        except Exception as exc:
+            print(f'持仓 {code} {type(exc).__name__}: {exc}', flush=True)
+            failed.append(code)
+            streak += 1
+        else:
+            if old and (old['date'] or '') > (fresh['date'] or ''):
+                fresh = old
+            entries[code]['holdings'] = dict(fresh, checked=today.isoformat())
+        time.sleep(0.4)
+    return failed
+
+
+def holdings_payload(entries, asof):
+    """What the page shows per ETF: the list, or the reason there is none."""
+    out = {}
+    for code in ALL_CODES:
+        h = entries.get(code, {}).get('holdings')
+        if not h:
+            continue
+        if not h['items']:
+            out[code] = dict(status='none')
+        elif (dt.date.fromisoformat(asof) - dt.date.fromisoformat(h['date'])).days > HOLDINGS_MAX_AGE_DAYS:
+            out[code] = dict(status='stale', date=h['date'])
+        elif sum(i['weight'] for i in h['items']) > HOLDINGS_MAX_TOTAL:
+            out[code] = dict(status='invalid', date=h['date'])
+        else:
+            out[code] = dict(status='ok', date=h['date'], kind=h['kind'], items=h['items'])
+    return out
 
 
 def normalize(items, cutoff):
@@ -731,6 +819,7 @@ def build(offline=False, render=False):
         book = ledger.load()
         payload['rows'], payload['asof'], payload['regime'], payload['weekly'] = analyze_full(cache, book)
         check_coverage(payload['rows'])
+        payload['holdings'] = holdings_payload(cache, payload['asof'])
         payload['universe_version'] = UNIVERSE_VERSION
         payload['calendar'] = calendar_payload()
         payload['backtest'] = backtest_summary()
@@ -772,6 +861,11 @@ def build(offline=False, render=False):
             except Exception as exc:
                 errors.append(f'{code} 净值：{type(exc).__name__}: {exc}；溢价不显示。')
             time.sleep(0.4)
+        failed = refresh_holdings(entries, cache, key, dt.datetime.now(TZ).date())
+        if failed:
+            errors.append(
+                f'持仓披露：{len(failed)} 只本次未取得（{"、".join(failed)}），沿用上一期；没有上一期的不显示。'
+            )
     book = ledger.load()
     rows, latest, regime, weekly = analyze_full(entries, book)
     check_coverage(rows)
@@ -791,6 +885,7 @@ def build(offline=False, render=False):
         model=model.PROD.name,
         regime=regime,
         weekly=weekly,
+        holdings=holdings_payload(entries, latest),
         universe_version=UNIVERSE_VERSION,
         requested_cutoff=completed_cutoff(now).isoformat(),
         calendar=calendar_payload(),
