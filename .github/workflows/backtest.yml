@@ -19,7 +19,7 @@ jobs:
           python-version: '3.11'
           cache: pip
       - run: pip install -r requirements.txt
-      - name: Coverage of 同花顺 industry indices by the ETF pool (derived statistics only)
+      - name: Fund holdings returned for the ETF pool (public periodic reports)
         env:
           HITHINK_API_KEY: ${{ secrets.HITHINK_API_KEY }}
-        run: python tmp_coverage.py
+        run: python tmp_holdings.py
