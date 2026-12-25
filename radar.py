@@ -659,7 +659,11 @@ def publish(payload):
     out.mkdir(exist_ok=True)
     encoded = json.dumps(payload, ensure_ascii=False, allow_nan=False)
     template = (ROOT / 'dashboard.html').read_text()
-    for marker, file in (('__STYLE__', 'radar.css'), ('__SCRIPT__', 'radar.js')):
+    for marker, file in (
+        ('__FONTS__', 'fonts/fonts.css'),
+        ('__STYLE__', 'radar.css'),
+        ('__SCRIPT__', 'radar.js'),
+    ):
         template = template.replace(marker, (ROOT / file).read_text())
     page = template.replace('__DATA__', encoded.replace('<', '\\u003c'))
     (ROOT / 'index.html').write_text(page, encoding='utf-8')
