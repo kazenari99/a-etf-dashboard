@@ -502,6 +502,7 @@ function openDrawer(x) {
     `<div class="detail-grid">${stats.join('')}</div>`,
     premiumDetail(x),
     `<div class="trade-plan"><h3>${setupNames[x.setup]}</h3>${steps.join('')}</div>`,
+    holdingsDetail(x),
     exposureDetail(x),
   ].join('');
   $('#detailDrawer').inert = false;
@@ -863,6 +864,33 @@ function premiumDetail(x) {
   const warn =
     Math.abs(x.premium) >= 0.03 ? '溢价变化会直接影响场内收益，动量中可能含有溢价扩张成分。' : '溢折价处于常见范围。';
   return `<p class="detail-note">跨境ETF · 相对 ${escapeHTML(x.nav_date)} 单位净值 <b class="${x.premium >= 0.03 ? 'negative' : ''}">${x.premium > 0 ? '溢价' : '折价'} ${(Math.abs(x.premium) * 100).toFixed(2)}%</b>。${warn}</p>`;
+}
+const holdingKinds = { stock: '股票', bond: '债券', fund: '基金' };
+function holdingsDetail(x) {
+  const h = payload.holdings?.[x.ticker];
+  if (!h) return '';
+  const section = body => `<div class="shadow-panel"><h3>主要持仓</h3>${body}</div>`;
+  if (h.status === 'none')
+    return section(
+      x.asset_class === 'commodity'
+        ? '<p>商品ETF持有实物或期货合约，没有股票或债券持仓可列。</p>'
+        : '<p>同花顺没有这只基金的持仓披露。</p>',
+    );
+  if (h.status !== 'ok') {
+    const why = h.status === 'stale' ? '已经过期' : '权重合计超过100%，数据有误';
+    return section(`<p>同花顺给出的最近一期披露是 ${escapeHTML(h.date)}，${why}，因此不列出。</p>`);
+  }
+  const total = h.items.reduce((sum, i) => sum + i.weight, 0);
+  const top = h.items[0].weight;
+  const rows = h.items.map(
+    i =>
+      `<li><span>${escapeHTML(i.name)} <small>${escapeHTML(i.code)}</small></span><b>${i.weight.toFixed(2)}%</b><i><i style="width:${((i.weight / top) * 100).toFixed(1)}%"></i></i></li>`,
+  );
+  return section(
+    `<p>前 ${h.items.length} 只${holdingKinds[h.kind] || '证券'}合计占基金净值 <b>${total.toFixed(1)}%</b>。</p>` +
+      `<ol class="holding-list">${rows.join('')}</ol>` +
+      `<p class="detail-note">来自截至 ${escapeHTML(h.date)} 的定期报告，不是当前持仓，也不是指数的完整成分名单。</p>`,
+  );
 }
 function exposureDetail(x) {
   const lines = [];

@@ -1378,6 +1378,40 @@ button.heat-row:hover {
   color: var(--text-2);
   font-size: 0.93rem;
 }
+.holding-list {
+  margin-top: 10px;
+  padding: 0;
+  list-style: none;
+}
+.holding-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  padding: 6px 0;
+}
+.holding-list span {
+  overflow-wrap: anywhere;
+}
+.holding-list small {
+  margin-left: 4px;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.holding-list b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+/* No track behind the bars: they compare holdings with each other, not with 100%. */
+.holding-list li > i {
+  grid-column: 1 / -1;
+  height: 4px;
+}
+.holding-list li > i > i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--jade-mark);
+}
 .tooltip {
   position: fixed;
   z-index: 50;
