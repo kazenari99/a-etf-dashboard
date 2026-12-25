@@ -660,7 +660,7 @@ def publish(payload):
     encoded = json.dumps(payload, ensure_ascii=False, allow_nan=False)
     template = (ROOT / 'dashboard.html').read_text()
     for marker, file in (
-        ('__FONTS__', 'fonts/alegreya-sans.css'),
+        ('__FONTS__', 'fonts/fonts.css'),
         ('__STYLE__', 'radar.css'),
         ('__SCRIPT__', 'radar.js'),
     ):

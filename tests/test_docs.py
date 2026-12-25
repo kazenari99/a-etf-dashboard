@@ -1,5 +1,6 @@
 """Backtest figures quoted in README must match reports/backtest.json (the single source)."""
 
+import importlib.util
 import json
 import re
 import shutil
@@ -53,6 +54,15 @@ class PageTests(unittest.TestCase):
         self.assertNotIn('"</script>', page)
         # Fonts, styles and scripts are embedded: nothing is fetched when the page opens.
         self.assertEqual(re.findall(r'(?:src=|url\()["\']?(?:https?:|\./|/)', page), [])
+
+    def test_heading_font_covers_every_heading_character(self):
+        spec = importlib.util.spec_from_file_location('font_build', ROOT / 'fonts/build.py')
+        build = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(build)
+        chars = build.heading_characters()
+        self.assertGreater(len(chars), 150)
+        missing = chars - build.covered_characters((ROOT / 'fonts/fonts.css').read_text(), 'Heading SC')
+        self.assertEqual(sorted(missing), [], '标题字体缺字：运行 python fonts/build.py')
 
     def test_ruler_uses_the_rule_turnover_floor(self):
         floor = re.search(r'const MIN_TURNOVER = (\S+);', (ROOT / 'radar.js').read_text())

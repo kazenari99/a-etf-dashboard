@@ -35,7 +35,8 @@
   --shadow: rgba(20, 20, 19, 0.16);
   --backdrop: rgba(20, 20, 19, 0.4);
   --radius: 12px;
-  --sans: 'Alegreya Sans', 'PingFang SC', 'HarmonyOS Sans SC', 'MiSans', 'Noto Sans CJK SC', 'Microsoft YaHei',
+  --serif: 'Source Serif 4', 'Heading SC', 'Songti SC', 'Noto Serif CJK SC', Georgia, serif;
+  --sans: 'Hanken Grotesk', 'PingFang SC', 'HarmonyOS Sans SC', 'MiSans', 'Noto Sans CJK SC', 'Microsoft YaHei',
     system-ui, sans-serif;
 }
 /* Light by default, dark from the system setting unless the viewer picked a theme
@@ -118,6 +119,7 @@
   display: none !important;
 }
 html {
+  font-size: 93.75%;
   background: var(--bg);
   overflow-x: clip;
 }
@@ -126,7 +128,7 @@ body {
   min-width: 320px;
   background: var(--bg);
   color: var(--text);
-  font: 15px/1.6 var(--sans);
+  font: 14.5px/1.6 var(--sans);
   font-variant-numeric: tabular-nums lining-nums;
 }
 button,
@@ -145,14 +147,19 @@ h3,
 p {
   margin: 0;
 }
+h1,
+h2,
+h3 {
+  font-family: var(--serif);
+}
 h2 {
   font-size: 1.33rem;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.3;
 }
 h3 {
   font-size: 1.07rem;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.4;
 }
 small {
@@ -204,7 +211,7 @@ small {
 }
 h1 {
   font-size: 1.4rem;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.02em;
   line-height: 1;
   white-space: nowrap;
@@ -221,7 +228,7 @@ h1 {
 }
 .data-quality.warning {
   color: var(--amber);
-  font-weight: 700;
+  font-weight: 600;
 }
 .theme-toggle {
   display: grid;
@@ -265,7 +272,7 @@ h1 {
   max-width: 34em;
   margin-top: 22px;
   font-size: clamp(1.55rem, 2.7vw, 2.4rem);
-  font-weight: 700;
+  font-weight: 500;
   letter-spacing: -0.01em;
   line-height: 1.32;
   text-wrap: balance;
@@ -335,7 +342,7 @@ h1 {
 .ruler-figure {
   fill: var(--engrave);
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 600;
 }
 .ruler-dot {
   fill: var(--jade-mark);
@@ -366,7 +373,7 @@ h1 {
 .flag {
   fill: var(--text);
   font-size: 14.5px;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
 }
 .flag.pick {
@@ -437,7 +444,7 @@ h1 {
   grid-row: 1;
   color: var(--clay-text);
   font-size: 1.2rem;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.45;
 }
 .pick-card b {
@@ -453,11 +460,11 @@ h1 {
 .pick-card em {
   color: var(--clay-text);
   font-style: normal;
-  font-weight: 700;
+  font-weight: 600;
 }
 .pick-metric {
   margin-top: 8px;
-  font-weight: 700;
+  font-weight: 600;
 }
 .pick-sub {
   color: var(--muted);
@@ -479,7 +486,7 @@ h1 {
   margin-left: 6px;
   color: var(--amber);
   font-size: 0.8rem;
-  font-weight: 700;
+  font-weight: 600;
   white-space: nowrap;
 }
 .pick-card .premium-chip {
@@ -540,7 +547,7 @@ h1 {
 }
 .track-legend .strat {
   color: var(--clay-text);
-  font-weight: 700;
+  font-weight: 600;
 }
 .track-legend .bench {
   color: var(--text);
@@ -596,7 +603,7 @@ summary {
 }
 .readout-value {
   font-size: 2rem;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.2;
 }
 .readout-value small {
@@ -625,7 +632,7 @@ summary {
   color: var(--muted);
 }
 .regime-chip {
-  font-weight: 700;
+  font-weight: 600;
 }
 .regime-chip.risk_on {
   color: var(--green);
@@ -722,7 +729,7 @@ button.index-card:hover {
   background: var(--jade-mark);
 }
 .index-near {
-  font-weight: 700;
+  font-weight: 600;
   text-align: right;
 }
 .index-ma {
@@ -737,7 +744,7 @@ button.index-card:hover {
 }
 .ma.on {
   color: var(--green);
-  font-weight: 700;
+  font-weight: 600;
   text-decoration: none;
 }
 .index-trend {
@@ -860,7 +867,7 @@ button.index-card:hover {
 :is(.segmented, .map-toggle) button.active {
   background: var(--ink);
   color: var(--on-dark);
-  font-weight: 700;
+  font-weight: 600;
 }
 .filter-tools {
   display: flex;
@@ -886,7 +893,7 @@ button.index-card:hover {
 }
 .filter-tools button[aria-pressed='true'] {
   color: var(--clay-text);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .table-section {
@@ -920,7 +927,7 @@ thead {
 th {
   color: var(--text-2);
   font-size: 0.87rem;
-  font-weight: 700;
+  font-weight: 600;
 }
 th,
 td {
@@ -983,7 +990,7 @@ tbody tr:hover {
   flex-direction: column-reverse;
 }
 .ticker-name {
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.4;
 }
 .ticker-code {
@@ -1005,10 +1012,10 @@ tbody tr:hover {
 }
 .score-cell {
   font-size: 1.07rem;
-  font-weight: 700;
+  font-weight: 600;
 }
 .table-chip {
-  font-weight: 700;
+  font-weight: 600;
 }
 .table-chip.momentum {
   color: var(--green);
@@ -1094,7 +1101,7 @@ td.empty-note {
 .dot-label {
   fill: var(--text);
   font-size: 13.5px;
-  font-weight: 700;
+  font-weight: 600;
   paint-order: stroke;
   pointer-events: none;
   stroke: var(--panel);
@@ -1108,7 +1115,7 @@ td.empty-note {
 .quad-label {
   fill: var(--q);
   font-size: 15px;
-  font-weight: 700;
+  font-weight: 600;
 }
 .rot-tail {
   fill: none;
@@ -1185,7 +1192,7 @@ button.heat-row:hover {
   border-radius: 13px;
   background: var(--clay-soft);
   color: var(--clay-text);
-  font-weight: 700;
+  font-weight: 600;
   white-space: nowrap;
 }
 .best-chip i {
@@ -1201,7 +1208,7 @@ button.heat-row:hover {
   padding: 9px 4px;
   border-radius: 6px;
   background: var(--panel-2);
-  font-weight: 700;
+  font-weight: 600;
   text-align: center;
 }
 .heat-cell.positive {
@@ -1231,7 +1238,7 @@ button.heat-row:hover {
   padding: 6px 0;
 }
 .method-panel summary {
-  font-weight: 700;
+  font-weight: 600;
 }
 .method-panel summary span {
   margin-left: 8px;
