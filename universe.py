@@ -2,7 +2,13 @@
 Primary-source checks and scope: docs/UNIVERSE.md.
 """
 
+# Tracks membership: bump it when ETFs are added or removed (pauses the daily comparison).
+# Regrouping alone does not change any score, so it keeps the version.
 UNIVERSE_VERSION = '2026-11-v3'
+# Groups are display-only: scores, the weekly rule and the paper track never read them.
+# Basis (2026-12): related industries whose daily returns correlate (every pair >= 0.6 over both
+# 250 and 500 sessions); anything that fits nowhere stays on its own. Broad, overseas, commodity
+# and bond groups follow market or asset class instead. Details: docs/UNIVERSE.md.
 ETF_GROUPS = {
     '宽基': [
         ('510300', '沪深300ETF'),
@@ -13,32 +19,35 @@ ETF_GROUPS = {
         ('159915', '创业板ETF'),
         ('159338', '中证A500ETF'),
     ],
-    '科技成长': [
-        ('515880', '通信ETF'),
+    '半导体·信创': [
         ('159995', '芯片ETF华夏'),
         ('512760', '芯片ETF国泰'),
-        ('159516', '半导体设备ETF国泰'),
         ('588200', '科创芯片ETF'),
-        ('159819', '人工智能ETF'),
-        ('159530', '机器人ETF'),
-        ('159538', '信创ETF'),
+        ('159516', '半导体设备ETF国泰'),
         ('159558', '半导体设备ETF易方达'),
-        ('515230', '软件ETF'),
+        ('159538', '信创ETF'),
     ],
-    '传媒游戏': [
+    '人工智能·通信': [
+        ('159819', '人工智能ETF'),
+        ('515880', '通信ETF'),
+    ],
+    '软件·传媒': [
+        ('515230', '软件ETF'),
         ('512980', '传媒ETF'),
         ('516010', '游戏ETF'),
     ],
-    '新能源': [
+    '汽车·家电·机器人': [
+        ('516110', '汽车ETF'),
+        ('159996', '家电ETF'),
+        ('159530', '机器人ETF'),
+    ],
+    '新能源·机械': [
         ('515790', '光伏ETF'),
         ('159755', '电池ETF'),
         ('516160', '新能源ETF'),
         ('159326', '电网设备ETF'),
         ('159840', '锂电池ETF'),
         ('512580', '环保ETF'),
-    ],
-    '工业制造': [
-        ('516110', '汽车ETF'),
         ('516960', '机械ETF'),
     ],
     '军工': [
@@ -53,29 +62,34 @@ ETF_GROUPS = {
     '交通运输': [
         ('561320', '交运ETF'),
     ],
-    '周期材料': [
-        ('512400', '有色金属ETF'),
+    '煤炭·能源': [
         ('159930', '能源ETF'),
         ('515220', '煤炭ETF'),
+    ],
+    '有色·化工·钢铁': [
+        ('512400', '有色金属ETF'),
         ('159713', '稀土ETF'),
         ('515210', '钢铁ETF'),
         ('516220', '化工ETF'),
+    ],
+    '基建·建材': [
+        ('516970', '基建ETF'),
         ('516750', '建材ETF'),
     ],
-    '基建': [
-        ('516970', '基建ETF'),
-    ],
-    '金融地产': [
+    '证券·金融': [
         ('512880', '证券ETF'),
-        ('512800', '银行ETF'),
         ('159940', '金融地产ETF'),
+    ],
+    '银行': [
+        ('512800', '银行ETF'),
+    ],
+    '地产': [
         ('515060', '地产ETF'),
         ('512200', '房地产ETF'),
     ],
     '消费': [
         ('159928', '消费ETF'),
         ('515170', '食品饮料ETF'),
-        ('159996', '家电ETF'),
     ],
     '医药医疗': [
         ('512010', '医药ETF'),
@@ -83,12 +97,16 @@ ETF_GROUPS = {
         ('159992', '创新药ETF银华'),
         ('512170', '医疗ETF'),
     ],
-    '港股': [
+    '港股科技': [
         ('513130', '恒生科技ETF'),
         ('513330', '恒生互联网ETF'),
         ('159605', '中概互联ETF'),
+    ],
+    '港股医药': [
         ('513060', '恒生医疗ETF'),
         ('513120', '港股创新药ETF'),
+    ],
+    '港股红利': [
         ('513910', '港股央企红利ETF'),
     ],
     '海外': [
@@ -135,14 +153,14 @@ ASSET_CLASS[CASH_ETF[0]] = 'cash'
 
 # Where the underlying trades. A-share breadth statistics use 境内 equity only.
 MARKET = {
-    code: {'港股': '港股', '海外': '海外'}.get(group, '境内')
+    code: '港股' if group.startswith('港股') else '海外' if group == '海外' else '境内'
     for group, items in ETF_GROUPS.items()
     for code, _ in items
 }
 MARKET[CASH_ETF[0]] = '境内'
 
 # Cross-border ETFs trade at a premium/discount to NAV; the page shows it next to momentum.
-CROSS_BORDER = [code for g in ('港股', '海外') for code, _ in ETF_GROUPS[g]]
+CROSS_BORDER = [code for items in ETF_GROUPS.values() for code, _ in items if MARKET[code] != '境内']
 # Every listed ETF in display order, and the subset ranked by the model and the weekly rule.
 ALL_CODES = [code for items in ETF_GROUPS.values() for code, _ in items]
 EQUITY_CODES = [code for code in ALL_CODES if ASSET_CLASS.get(code, 'equity') == 'equity']

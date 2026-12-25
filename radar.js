@@ -610,6 +610,7 @@ function renderSectors() {
         aligned: d.filter(r => r.trend_aligned).length,
         rising: d.filter(r => r.rot_quadrant === 'Leading' || r.rot_quadrant === 'Improving').length,
         rotated: d.some(r => r.rot_quadrant),
+        best: d.length > 1 ? d.filter(r => finite(r.score)).sort((a, b) => b.score - a.score)[0] : null,
       };
     })
     .sort((a, b) => (b.score ?? -Infinity) - (a.score ?? -Infinity));
@@ -626,7 +627,7 @@ function renderSectors() {
     shown
       .map(
         g =>
-          `<button type="button" class="heat-row" data-group="${escapeHTML(g.group)}"><span><b>${escapeHTML(g.group)}</b><small>评分 ${scoreText(g.score)} · ${g.count}/${g.total} 有效${g.rotated ? ` · 领先+改善 ${g.rising}` : ''}</small></span>${g.returns.map(v => `<span class="heat-cell ${cls(v)}">${pct(v)}</span>`).join('')}<span>${g.aligned}/${g.count}<small>${g.count ? Math.round((g.aligned / g.count) * 100) : 0}% 多头</small></span></button>`,
+          `<button type="button" class="heat-row" data-group="${escapeHTML(g.group)}"><span><b>${escapeHTML(g.group)}</b><small>评分 ${scoreText(g.score)} · ${g.count}/${g.total} 有效${g.rotated ? ` · 领先+改善 ${g.rising}` : ''}</small>${g.best ? `<small>最强 ${escapeHTML(shortName(g.best.ticker))} ${scoreText(g.best.score)}</small>` : ''}</span>${g.returns.map(v => `<span class="heat-cell ${cls(v)}">${pct(v)}</span>`).join('')}<span>${g.aligned}/${g.count}<small>${g.count ? Math.round((g.aligned / g.count) * 100) : 0}% 多头</small></span></button>`,
       )
       .join('') +
     toggle;
