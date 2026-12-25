@@ -588,7 +588,6 @@ function bind() {
     clearTimeout(timer);
     timer = setTimeout(() => {
       renderScatter();
-      renderRuler();
     }, 120);
   });
 }
@@ -1101,23 +1100,29 @@ function renderWeekly() {
           ? `<p class="weekly-note warn">有 ${lg.outside_window.length} 周记录（最早 ${escapeHTML(lg.outside_window[0])}）超出本次抓取的历史窗口，纸面跟踪暂未计入这些周，需要分段抓取历史或保存净值。</p>`
           : '');
   box.innerHTML = `<h2 class="headline">${title}</h2>${trades}
-  <div class="ruler-block"><h3>离250日高点还有多远</h3><div class="ruler" id="ruler" role="group" aria-label="符合成交额要求的权益ETF离250日最高收盘价的距离"></div>
-  <p class="chart-note">线越短，离250日最高收盘价越近，按 ${escapeHTML(payload.asof)} 收盘计算。清单是按${next ? '这次' : '上次'}调仓日往前${weekly.skip}个交易日的收盘价排的，所以今天离高点更近的，不一定在清单里。</p></div>
+  <div class="zone-block"><h3>离250日高点还有多远</h3><div id="zones"></div>
+  <p class="chart-note">橙色是清单里的${weekly.picks.length}只，点名字看详情。距离按 ${escapeHTML(payload.asof)} 收盘计算；清单是按${next ? '这次' : '上次'}调仓日往前${weekly.skip}个交易日的收盘价排的，所以今天离高点更近的，不一定在清单里。</p></div>
   <div class="panel"><div class="pick-grid">${cards}</div>${concNote}${premNote}${prov}</div>
   <div class="panel track-panel">${track}${ledgerNote}
   <details class="weekly-rules"><summary>规则与回测</summary><p class="weekly-note muted">每周最后一个交易日收盘后，在权益类ETF中按“${weekly.skip}个交易日前距250日最高收盘价的距离”选前5只，下一交易日开盘等权调仓。${escapeHTML(btText())}应按+5%～+12%的保守预期看待。观察池为事后挑选，以纸面跟踪为准。仅为规则计算结果，不构成投资建议。</p></details></div>`;
-  renderRuler();
+  renderZones();
   box
     .querySelectorAll('.pick-card')
     .forEach(b => b.addEventListener('click', () => openDrawer(state.data.find(x => x.ticker === b.dataset.code))));
 }
-// The jade ruler: how far the ETFs the weekly rule can pick sit below their 250-day closing high.
-// One row per named ETF on the ruler's scale, so name, distance and figure read straight across.
+// How far the ETFs the weekly rule can pick sit below their 250-day closing high, as named bands.
 const MIN_TURNOVER = 2e7; // same floor as strategy.py
-const RUNNERS_UP = 4;
-let rulerDrawn = false;
-function renderRuler() {
-  const host = $('#ruler');
+const ZONES = [
+  [5, '5%以内'],
+  [10, '5%到10%'],
+  [20, '10%到20%'],
+  [30, '20%到30%'],
+  [40, '30%到40%'],
+  [Infinity, '40%以上'],
+];
+const ZONE_SHOWN = 6; // names listed on a phone before the rest fold away
+function renderZones() {
+  const host = $('#zones');
   if (!host) return;
   const rows = payload.rows
     .filter(
@@ -1126,89 +1131,33 @@ function renderRuler() {
         (weeklySet.has(x.ticker) || (x.eligible && x.asset_class === 'equity' && x.adtv20 >= MIN_TURNOVER)),
     )
     .sort((a, b) => b.near_high250 - a.near_high250);
-  host.innerHTML = '';
-  if (!rows.length) return;
-  const picks = rows.filter(x => weeklySet.has(x.ticker)),
-    others = rows.filter(x => !weeklySet.has(x.ticker)),
-    next = others.slice(0, RUNNERS_UP),
-    rest = others.slice(RUNNERS_UP);
-  const W = Math.max(280, host.clientWidth || 700),
-    small = W < 600,
-    left = small ? 100 : 132, // name column
-    right = small ? 58 : 76, // room for the figure after the longest line
-    span = W - left - right,
-    bar = small ? 32 : 40,
-    r = small ? 3.4 : 5;
-  const max = Math.ceil(Math.max(10, ...rows.map(x => -x.near_high250 * 100)) / 10) * 10;
-  const xp = v => left + ((-v * 100) / max) * span;
-  host.style.setProperty('--ruler-left', `${left}px`);
-  host.style.setProperty('--ruler-right', `${right}px`);
-
-  const ruler = svgEl('svg', {
-    viewBox: `0 0 ${W} ${bar}`,
-    width: W,
-    height: bar,
-    class: rulerDrawn ? '' : 'fresh',
-    'aria-hidden': 'true',
-  });
-  rulerDrawn = true;
-  ruler.append(svgEl('rect', { x: 0, y: 0, width: W, height: bar, rx: small ? 7 : 9, class: 'ruler-bar' }));
-  const figureEvery = small && max > 40 ? 20 : 10;
-  for (let p = 0; p <= max; p += small ? 5 : 1) {
-    const x = xp(-p / 100),
-      long = p % 10 === 0,
-      h = bar * (long ? 0.36 : p % 5 === 0 ? 0.26 : 0.15);
-    ruler.append(svgEl('line', { x1: x, x2: x, y1: bar - h, y2: bar, class: `ruler-tick${long ? ' long' : ''}` }));
-    if (p % figureEvery === 0)
-      ruler.append(
-        svgEl('text', { x, y: bar * 0.5, 'text-anchor': 'middle', class: 'ruler-figure' }, p === 0 ? '新高' : `-${p}%`),
-      );
-  }
-  host.append(ruler);
-
-  const group = (title, list, kind) => {
-    if (!list.length) return;
-    const box = document.createElement('div');
-    box.className = `ruler-group ${kind}`;
-    box.innerHTML =
-      `<p class="ruler-title">${title}</p>` +
-      list
-        .map(
-          x =>
-            `<button class="ruler-row" data-code="${x.ticker}"><span class="ruler-name">${escapeHTML(shortName(x.ticker))}</span><span class="ruler-line"><i style="width:${(((-x.near_high250 * 100) / max) * 100).toFixed(2)}%"></i><b>${x.near_high250 === 0 ? '新高' : pct(x.near_high250)}</b></span></button>`,
-        )
-        .join('');
-    host.append(box);
-  };
-  group(`清单里的${picks.length}只`, picks, 'pick');
-  group(`没进清单、离高点最近的${next.length}只`, next, 'next');
+  let from = 0;
+  host.innerHTML = ZONES.map(([to, label]) => {
+    const all = rows.filter(x => -x.near_high250 * 100 >= from && -x.near_high250 * 100 < to);
+    from = to;
+    if (!all.length) return '';
+    // List members never fold away. Folding one or two names would save nothing.
+    const list = [...all.filter(x => weeklySet.has(x.ticker)), ...all.filter(x => !weeklySet.has(x.ticker))];
+    const shown = list.length > ZONE_SHOWN + 2 ? ZONE_SHOWN : list.length;
+    const names = list
+      .map(
+        (x, i) =>
+          `<button class="zone-name${weeklySet.has(x.ticker) ? ' pick' : ''}${i >= shown ? ' extra' : ''}" data-code="${x.ticker}" title="${x.near_high250 === 0 ? '新高' : pct(x.near_high250)}">${escapeHTML(shortName(x.ticker))}</button>`,
+      )
+      .join('');
+    const more = list.length > shown ? `<button class="zone-more">还有${list.length - shown}只</button>` : '';
+    return `<div class="zone"><div class="zone-label"><b>${label}</b><span>${list.length}只</span></div><div class="zone-names">${names}${more}</div></div>`;
+  }).join('');
   host
-    .querySelectorAll('.ruler-row')
+    .querySelectorAll('.zone-name')
     .forEach(b => b.addEventListener('click', () => openDrawer(rows.find(x => x.ticker === b.dataset.code))));
-  if (!rest.length) return;
-
-  // Everyone else: one dot each on the same scale, stacked where it is crowded.
-  const box = document.createElement('div');
-  box.className = 'ruler-group rest';
-  box.innerHTML = `<p class="ruler-title">其余${rest.length}只，一个点是一只</p>`;
-  const swarm = svgEl('svg', { width: W }),
-    lanes = [];
-  rest.forEach(x => {
-    const cx = xp(x.near_high250);
-    let k = lanes.findIndex(last => cx - last >= 2 * r + 1.5);
-    if (k < 0) k = lanes.push(0) - 1;
-    lanes[k] = cx;
-    const dot = svgEl('circle', { cx, cy: r + 2 + k * (2 * r + 2), r, class: 'dot ruler-dot' });
-    bindDot(dot, x);
-    // The table lists every ETF for keyboard users.
-    dot.removeAttribute('tabindex');
-    swarm.append(dot);
-  });
-  const H = 4 + lanes.length * (2 * r + 2);
-  swarm.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  swarm.setAttribute('height', H);
-  box.append(swarm);
-  host.append(box);
+  host.querySelectorAll('.zone-more').forEach(b =>
+    b.addEventListener('click', () => {
+      const zone = b.closest('.zone');
+      zone.classList.add('open');
+      zone.querySelector('.extra').focus();
+    }),
+  );
 }
 function renderIndexStrip() {
   const box = $('#indexStrip'),

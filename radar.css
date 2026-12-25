@@ -1,4 +1,4 @@
-/* JADE PULSE. Warm ivory paper and near-black ink, one pale jade ruler as the centrepiece, and clay only
+/* JADE PULSE. Warm ivory paper and near-black ink, pale jade for quantities, and clay only
    for what is on the weekly list or selected. Up is green and down is red, as labelled; the red is a
    cool crimson so it never reads as clay. */
 :root {
@@ -17,7 +17,6 @@
   --faint: #6e6d67;
   --jade: #bcd1ca;
   --jade-deep: #47695d;
-  --engrave: #25403a;
   --jade-mark: #6b9184;
   --clay: #c6613f;
   --clay-text: #a84a2a;
@@ -58,7 +57,6 @@
     --faint: #a19f96;
     --jade: #8fb5a8;
     --jade-deep: #a9c9be;
-    --engrave: #1c2f2a;
     --jade-mark: #8fb5a8;
     --clay: #d97757;
     --clay-text: #eb9f84;
@@ -93,7 +91,6 @@
   --faint: #a19f96;
   --jade: #8fb5a8;
   --jade-deep: #a9c9be;
-  --engrave: #1c2f2a;
   --jade-mark: #8fb5a8;
   --clay: #d97757;
   --clay-text: #eb9f84;
@@ -267,7 +264,7 @@ h1 {
   color: var(--amber);
 }
 
-/* This week's list: what to hold, then where it sits on the ruler */
+/* This week's list: what to hold, then how far every candidate is from its high */
 .headline {
   max-width: 34em;
   margin-top: 22px;
@@ -306,114 +303,63 @@ h1 {
   color: var(--muted);
   font-weight: 500;
 }
-.ruler-block {
+.zone-block {
   margin: 34px 0 26px;
 }
-.ruler {
-  margin-top: 8px;
+#zones {
+  margin-top: 10px;
 }
-.ruler svg {
-  display: block;
-  max-width: 100%;
-  overflow: visible;
+.zone {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 16px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line-soft);
 }
-.ruler svg.fresh {
-  animation: measure 1s cubic-bezier(0.3, 0.6, 0.2, 1);
+.zone-label {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding-top: 4px;
 }
-@keyframes measure {
-  from {
-    clip-path: inset(-20px 100% -20px -20px);
-  }
-  to {
-    clip-path: inset(-20px -20px -20px -20px);
-  }
-}
-.ruler-bar {
-  fill: var(--jade);
-}
-.ruler-tick {
-  stroke: var(--engrave);
-  stroke-opacity: 0.6;
-}
-.ruler-tick.long {
-  stroke-opacity: 1;
-  stroke-width: 1.6;
-}
-.ruler-figure {
-  fill: var(--engrave);
-  font-size: 14px;
+.zone-label b {
   font-weight: 600;
+  white-space: nowrap;
 }
-.ruler-group {
-  margin-top: 14px;
-}
-.ruler-title {
+.zone-label span {
   color: var(--muted);
   font-size: 0.87rem;
 }
-.ruler-row {
-  display: grid;
-  grid-template-columns: var(--ruler-left) minmax(0, 1fr) var(--ruler-right);
-  align-items: center;
-  width: 100%;
+.zone-names {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: start;
+  gap: 0 18px;
+}
+.zone-names button {
   min-height: 32px;
   padding: 0;
   border: 0;
   background: none;
-  color: var(--text);
+  color: var(--text-2);
   font: inherit;
-  text-align: left;
   cursor: pointer;
 }
-.ruler-row:hover {
-  background: var(--panel-hover);
+.zone-names button:hover {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
-.ruler-name {
-  padding-right: 8px;
-  font-weight: 600;
-  line-height: 1.25;
-}
-.ruler-line {
-  display: flex;
-  align-items: center;
-}
-.ruler-line i {
-  position: relative;
-  flex: none;
-  height: 3px;
-  background: var(--line-strong);
-}
-.ruler-line i::after {
-  position: absolute;
-  top: 50%;
-  right: 0;
-  width: 11px;
-  height: 11px;
-  border-radius: 50%;
-  background: var(--text);
-  content: '';
-  transform: translate(50%, -50%);
-}
-.ruler-row b {
-  margin-left: 14px;
-  color: var(--text-2);
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.ruler-group.pick .ruler-name {
+.zone-names .pick,
+.zone-names .pick:hover {
   color: var(--clay-text);
+  font-weight: 600;
 }
-.ruler-group.pick .ruler-line i,
-.ruler-group.pick .ruler-line i::after {
-  background: var(--clay);
-}
-.ruler-group.rest svg {
-  margin-top: 8px;
-}
-.ruler-dot {
-  fill: var(--jade-mark);
-  fill-opacity: 0.7;
+.zone-names .zone-more {
+  display: none;
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 .chart-note,
 .detail-note,
@@ -1534,11 +1480,27 @@ button.heat-row:hover {
   .headline {
     margin-top: 16px;
   }
-  .ruler-block {
+  .zone-block {
     margin: 24px 0 20px;
   }
-  .ruler-figure {
-    font-size: 12px;
+  .zone {
+    grid-template-columns: 82px minmax(0, 1fr);
+    gap: 14px;
+  }
+  .zone-label {
+    display: block;
+  }
+  .zone-label span {
+    display: block;
+  }
+  .zone-names {
+    column-gap: 14px;
+  }
+  .zone:not(.open) .extra {
+    display: none;
+  }
+  .zone:not(.open) .zone-more {
+    display: inline-block;
   }
   .panel {
     padding: 16px;
