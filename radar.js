@@ -54,35 +54,16 @@ function renderKPIs() {
   // Breadth = domestic equity ETFs only (no bonds, commodities, HK or overseas).
   const d = state.data.filter(x => x.eligible && x.asset_class === 'equity' && x.market === '境内'),
     n = d.length;
-  const complete = state.data.filter(x => x.eligible).length;
-  const cards = [
-    ['扫描范围', state.data.length, '只 ETF', `${complete} 只满足完整窗口 · 宽度按 A股权益 ${n} 只`],
-    [
-      '20日上涨',
-      d.filter(x => x.r20 > 0).length,
-      `/ ${n}`,
-      `${Math.round((d.filter(x => x.r20 > 0).length / Math.max(n, 1)) * 100)}% 短线宽度`,
-    ],
-    [
-      '60日上涨',
-      d.filter(x => x.r60 > 0).length,
-      `/ ${n}`,
-      `${Math.round((d.filter(x => x.r60 > 0).length / Math.max(n, 1)) * 100)}% 中期宽度`,
-    ],
-    ['多头排列', d.filter(x => x.trend_aligned === true).length, `/ ${n}`, 'Close > 20EMA > 50MA > 120MA'],
-  ];
-  $('#kpiGrid').innerHTML = cards
-    .map(
-      c =>
-        `<article class="kpi-card"><p class="kpi-label">${c[0]}</p><div class="kpi-value">${c[1]} <small>${c[2]}</small></div><p class="kpi-foot">${c[3]}</p></article>`,
-    )
-    .join('');
   const periods = [20, 60, 120];
-  $('#breadthBars').innerHTML = periods
-    .map(p => {
-      const v = (d.filter(x => x[`r${p}`] > 0).length / Math.max(n, 1)) * 100;
-      return `<div class="breadth-item"><span>${p}D</span><div class="breadth-track"><div class="breadth-fill" style="width:${v}%"></div></div><b>${Math.round(v)}%</b></div>`;
-    })
+  const cells = [
+    ...periods.map(p => [`${p}日上涨`, d.filter(x => x[`r${p}`] > 0).length]),
+    ['多头排列', d.filter(x => x.trend_aligned === true).length, '收盘 > EMA20 > SMA50 > SMA120'],
+  ];
+  $('#kpiGrid').innerHTML = cells
+    .map(
+      ([label, k, hint]) =>
+        `<div class="readout-cell"${hint ? ` title="${hint}"` : ''}><span class="readout-label">${label}</span><span class="readout-value">${k}<small>/${n}</small></span><span class="readout-bar"><i style="width:${((k / Math.max(n, 1)) * 100).toFixed(1)}%"></i></span></div>`,
+    )
     .join('');
   const breadth = periods.map(p => (n ? d.filter(x => x[`r${p}`] > 0).length / n : 0));
   const [title, copy] = marketRegime(breadth, n);
@@ -134,7 +115,6 @@ function renderScatter() {
     b.classList.toggle('active', on);
     b.setAttribute('aria-pressed', String(on));
   });
-  $('#mapKicker').textContent = rotation ? '轮动图' : '动量地图';
   $('#mapTitle').textContent = rotation ? '相对沪深300轮动图' : '20日 × 60日动量象限';
   $('#mapLegend').innerHTML = rotation
     ? ['Leading', 'Improving', 'Weakening', 'Lagging']
@@ -142,7 +122,7 @@ function renderScatter() {
         .join('')
     : '<span><i class="cool"></i>120日弱</span><span><i class="hot"></i>120日强</span>';
   $('#mapNote').textContent = rotation
-    ? '横轴：相对沪深300的强弱比值高于（右）或低于（左）其50日均值；纵轴：这个位置10日内在变强（上）还是变弱（下）。尾迹为过去4周每周一个点。常见顺时针轮动：改善→领先→转弱→落后。只看相对强弱，不代表绝对涨跌。'
+    ? '横轴：相对沪深300的强弱比值高于（右）或低于（左）其50日均值；纵轴：这个位置10日内在变强（上）还是变弱（下）。尾迹是评分靠前几只过去4周的位置，每周一个点；指向任意圆点可看它的尾迹。常见顺时针轮动：改善→领先→转弱→落后。只看相对强弱，不代表绝对涨跌。'
     : '右上角代表短中期同步上涨；圆点越大，20日平均成交额越高。点击圆点查看交易参数。';
   $('#scatterChart').setAttribute('aria-label', rotation ? 'ETF 相对沪深300轮动散点图' : 'ETF 20日和60日收益散点图');
   return rotation ? renderRotation() : renderReturnMap();
@@ -175,7 +155,7 @@ function renderRotation() {
   host.innerHTML = '';
   const data = state.filtered.filter(x => x.eligible && finite(x.rot_x) && finite(x.rot_y));
   const W = Math.max(320, host.clientWidth || 700),
-    H = 340,
+    H = W < 600 ? 340 : 460,
     m = { l: 48, r: 22, t: 18, b: 42 };
   const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}` });
   host.append(svg);
@@ -192,7 +172,8 @@ function renderRotation() {
       .slice(0, W < 500 ? 6 : 12)
       .map(x => x.ticker),
   );
-  const pts = data.flatMap(x => (labels.has(x.ticker) && x.rot_tail ? x.rot_tail : [[x.rot_x, x.rot_y]]));
+  const tailed = [...labels].slice(0, W < 500 ? 3 : 5);
+  const pts = data.flatMap(x => (tailed.includes(x.ticker) && x.rot_tail ? x.rot_tail : [[x.rot_x, x.rot_y]]));
   const xr = Math.max(2, ...pts.map(p => Math.abs(p[0]))) * 1.08,
     yr = Math.max(1, ...pts.map(p => Math.abs(p[1]))) * 1.08;
   const xp = v => m.l + ((v + xr) / (2 * xr)) * (W - m.l - m.r),
@@ -253,20 +234,33 @@ function renderRotation() {
       '相对趋势（较50日均值）→',
     ),
   );
-  data
-    .filter(x => labels.has(x.ticker) && x.rot_tail)
-    .forEach(x => {
-      const cl = quadClass[x.rot_quadrant] || 'q-none';
-      svg.append(
-        svgEl('polyline', {
-          points: x.rot_tail.map(([a, b]) => `${xp(a)},${yp(b)}`).join(' '),
-          class: `rot-tail ${cl}`,
-        }),
+  // Trails: always on for the few strongest names, on hover or focus for any other dot.
+  const tail = (x, host) => {
+    if (!x.rot_tail) return;
+    const cl = quadClass[x.rot_quadrant] || 'q-none';
+    // A trail shown on hover may leave the plot; hold it at the edge.
+    const at = ([a, b]) => [xp(Math.max(-xr, Math.min(xr, a))), yp(Math.max(-yr, Math.min(yr, b)))];
+    host.append(
+      svgEl('polyline', {
+        points: x.rot_tail.map(p => at(p).join(',')).join(' '),
+        class: `rot-tail ${cl}`,
+      }),
+    );
+    x.rot_tail
+      .slice(0, -1)
+      .forEach((p, i) =>
+        host.append(svgEl('circle', { cx: at(p)[0], cy: at(p)[1], r: 1.4 + i * 0.5, class: `rot-step ${cl}` })),
       );
-      x.rot_tail
-        .slice(0, -1)
-        .forEach(([a, b]) => svg.append(svgEl('circle', { cx: xp(a), cy: yp(b), r: 1.8, class: `rot-step ${cl}` })));
-    });
+  };
+  const trails = svgEl('g', { class: 'trails' }),
+    trace = svgEl('g');
+  svg.append(trails, trace);
+  data.filter(x => tailed.includes(x.ticker)).forEach(x => tail(x, trails));
+  const follow = x => {
+    trace.innerHTML = '';
+    svg.classList.toggle('tracing', !!x);
+    if (x) tail(x, trace);
+  };
   const placed = [];
   [...data]
     .sort((a, b) => (a.adtv20 || 0) - (b.adtv20 || 0))
@@ -277,9 +271,11 @@ function renderRotation() {
         cx: xp(x.rot_x),
         cy: yp(x.rot_y),
         r,
-        class: `dot rot-dot ${quadClass[x.rot_quadrant] || 'q-none'}`,
+        class: `dot rot-dot ${quadClass[x.rot_quadrant] || 'q-none'}${labels.has(x.ticker) ? ' named' : ''}`,
       });
       bindDot(dot, x);
+      ['mouseenter', 'focus'].forEach(type => dot.addEventListener(type, () => follow(x)));
+      ['mouseleave', 'blur'].forEach(type => dot.addEventListener(type, () => follow()));
       svg.append(dot);
       if (labels.has(x.ticker)) placed.push({ x, cx: xp(x.rot_x), cy: yp(x.rot_y), r });
     });
@@ -290,7 +286,7 @@ function renderReturnMap() {
   host.innerHTML = '';
   const data = state.filtered.filter(x => x.eligible);
   const W = Math.max(320, host.clientWidth || 700),
-    H = 340,
+    H = W < 600 ? 340 : 460,
     m = { l: 48, r: 22, t: 18, b: 42 };
   const svg = document.createElementNS(svgNS, 'svg');
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
@@ -366,7 +362,8 @@ function renderReturnMap() {
     );
   sorted.forEach(x => {
     const t = Math.max(0, Math.min(1, (x.r120 + 0.15) / 0.7));
-    const r = 5 + Math.max(0, Math.min(7, Math.log10(Math.max(x.adtv20 || 1e6, 1e6) / 1e6) * 1.3));
+    const r =
+      (W < 500 ? 0.75 : 1) * (5 + Math.max(0, Math.min(7, Math.log10(Math.max(x.adtv20 || 1e6, 1e6) / 1e6) * 1.3)));
     const dot = document.createElementNS(svgNS, 'circle');
     dot.setAttribute('cx', xp(x.r60 * 100));
     dot.setAttribute('cy', yp(x.r20 * 100));
@@ -496,11 +493,11 @@ function openDrawer(x) {
       : `回踩观察区 ${zone}，观察是否止跌。`,
     `趋势延续的突破触发参考为 <b>${price(x.breakout_trigger)}</b>。`,
     `结构失效参考 <b>${price(x.stop_ref)}</b>；当前至该位置约 <b>${pct(x.stop_pct)}</b>。`,
-  ].map((text, i) => `<div class="trade-step"><i>0${i + 1}</i><div>${text}</div></div>`);
+  ].map((text, i) => `<div class="trade-step"><b>${['回踩区', '突破触发', '失效参考'][i]}</b><div>${text}</div></div>`);
   $('#drawerContent').innerHTML = [
-    `<p class="section-kicker">ETF 详情</p><h2 class="detail-code">${x.ticker}</h2>`,
-    `<p class="detail-meta">${etfName(x.ticker)}</p>`,
-    `<p class="detail-meta">${escapeHTML(x.group)} · ${x.date || '无有效日期'} · ${x.cached ? '同源缓存' : '同花顺前复权日线'} · 收盘 ¥${price(x.close)}</p>`,
+    `<h2 class="detail-code">${etfName(x.ticker)}</h2>`,
+    `<p class="detail-meta">${x.ticker}，${escapeHTML(x.group)}</p>`,
+    `<p class="detail-meta">${x.date || '无有效日期'} 收盘 ¥${price(x.close)}（${x.cached ? '同源缓存' : '同花顺前复权日线'}）</p>`,
     `<div class="detail-score"><b>${scoreText(x.score)}</b><span>综合动量评分</span></div>`,
     `<div class="detail-grid">${stats.join('')}</div>`,
     premiumDetail(x),
@@ -522,7 +519,7 @@ function closeDrawer() {
 }
 function showTip(e, x) {
   $('#tooltip').innerHTML =
-    `<b>${x.ticker}</b> · 评分 ${scoreText(x.score)}<br>20D ${pct(x.r20)} · 60D ${pct(x.r60)} · 120D ${pct(x.r120)}` +
+    `<b>${etfName(x.ticker)}</b> ${x.ticker}<br>评分 ${scoreText(x.score)}，距250日高 ${pct(x.near_high250)}<br>20日 ${pct(x.r20)}，60日 ${pct(x.r60)}，120日 ${pct(x.r120)}` +
     (x.rot_quadrant && x.rot_quadrant !== 'Benchmark' ? `<br>相对沪深300：${quadNames[x.rot_quadrant]}` : '');
   $('#tooltip').style.display = 'block';
   moveTip(e);
@@ -588,7 +585,10 @@ function bind() {
   let timer;
   addEventListener('resize', () => {
     clearTimeout(timer);
-    timer = setTimeout(renderScatter, 120);
+    timer = setTimeout(() => {
+      renderScatter();
+      renderRuler();
+    }, 120);
   });
 }
 
@@ -627,7 +627,7 @@ function renderSectors() {
     shown
       .map(
         g =>
-          `<button type="button" class="heat-row${g.best ? ' has-best' : ''}" data-group="${escapeHTML(g.group)}"><span><b>${escapeHTML(g.group)}</b><small>评分 ${scoreText(g.score)} · ${g.count}/${g.total} 有效${g.rotated ? ` · 领先+改善 ${g.rising}` : ''}</small></span>${g.best ? `<span class="best-chip"><i>最强</i>${escapeHTML(shortName(g.best.ticker))} ${scoreText(g.best.score)}</span>` : ''}${g.returns.map(v => `<span class="heat-cell ${cls(v)}">${pct(v)}</span>`).join('')}<span>${g.aligned}/${g.count}<small>${g.count ? Math.round((g.aligned / g.count) * 100) : 0}% 多头</small></span></button>`,
+          `<button type="button" class="heat-row${g.best ? ' has-best' : ''}" data-group="${escapeHTML(g.group)}"><span><b>${escapeHTML(g.group)}</b><small>${finite(g.score) ? `评分 ${scoreText(g.score)}` : '不评分'}，${g.count}/${g.total} 有效${g.rotated ? `，领先+改善 ${g.rising}` : ''}</small></span>${g.best ? `<span class="best-chip"><i>最强</i>${escapeHTML(shortName(g.best.ticker))} ${scoreText(g.best.score)}</span>` : ''}${g.returns.map(v => `<span class="heat-cell ${cls(v)}">${pct(v)}</span>`).join('')}<span>${g.aligned}/${g.count}<small>${g.count ? Math.round((g.aligned / g.count) * 100) : 0}% 多头</small></span></button>`,
       )
       .join('') +
     toggle;
@@ -811,13 +811,13 @@ function init() {
   try {
     state.data = payload.rows;
     state.filtered = [...state.data];
-    $('#asOf').textContent = `数据截止 ${payload.asof} · 同花顺日线`;
+    $('#asOf').textContent = `数据截止 ${payload.asof}，同花顺日线`;
     const invalid = state.data.filter(x => !x.eligible).length,
       cached = state.data.filter(x => x.cached).length;
     $('#dataQuality').textContent =
-      `${payload.offline ? '离线快照 · ' : ''}最近成功快照 ${payload.generated.replace('T', ' ').replace('+08:00', '')} 北京时间 · ${state.data.length - invalid}/${state.data.length} 只完整 · ${cached} 只缓存 · 基准 沪深300ETF（510300）`;
+      `${payload.offline ? '离线快照，' : ''}${payload.generated.replace('T', ' ').replace('+08:00', '').slice(0, 16)} 北京时间更新，${state.data.length - invalid}/${state.data.length} 只完整${cached ? `，${cached} 只用缓存` : ''}`;
     if (invalid || cached || payload.asof < payload.requested_cutoff) $('#dataQuality').classList.add('warning');
-    $('#healthSummary').textContent = `数据运行记录 · ${payload.errors.length} 条提醒`;
+    $('#healthSummary').innerHTML = `数据运行记录 <span>${payload.errors.length} 条提醒</span>`;
     $('#healthLog').innerHTML = payload.errors.length
       ? '<ul>' + payload.errors.map(e => `<li>${escapeHTML(e)}</li>`).join('') + '</ul>'
       : '<p>本次同花顺行情请求全部完成。' + (cached ? '存在缓存，请查看数据时间。' : '未使用缓存。') + '</p>';
@@ -890,7 +890,7 @@ function rotationCounts() {
   const q = payload.rows.filter(x => x.eligible && x.rot_quadrant && x.rot_quadrant !== 'Benchmark');
   if (!q.length) return '';
   const n = k => q.filter(x => x.rot_quadrant === k).length;
-  return `<small class="rotation-counts">相对沪深300（${q.length}只）：${['Leading', 'Improving', 'Weakening', 'Lagging'].map(k => `${quadChip(k)} ${n(k)}`).join(' · ')}</small>`;
+  return `<small class="rotation-counts">相对沪深300（${q.length}只）：${['Leading', 'Improving', 'Weakening', 'Lagging'].map(k => `<span>${quadChip(k)} ${n(k)}</span>`).join('')}</small>`;
 }
 function renderRegimeState() {
   const r = payload.regime;
@@ -902,7 +902,7 @@ function renderRegimeState() {
   };
   const [label, klass] = map[r.state] || ['—', ''];
   $('#regimeState').innerHTML =
-    `<span class="regime-chip ${r.state}">双动量状态 · ${label}</span><small>沪深300 120日 ${pct(r.bench_r120)} vs 现金 ${pct(r.hurdle)}（${escapeHTML(r.hurdle_source || '')}）· A股权益60日上涨占比 ${finite(r.breadth60) ? Math.round(r.breadth60 * 100) + '%' : '—'}</small>${rotationCounts()}<small class="regime-caveat">仅作背景：2022–2026回测中，按大盘趋势进出（如跌破200日线换国债）跑输一直持有沪深300，因此不作为买卖信号。</small>`;
+    `<span class="regime-chip ${r.state}">双动量状态：${label}</span><small>沪深300 120日 ${pct(r.bench_r120)}，现金 ${pct(r.hurdle)}（${escapeHTML(r.hurdle_source || '')}）；A股权益60日上涨占比 ${finite(r.breadth60) ? Math.round(r.breadth60 * 100) + '%' : '—'}</small>${rotationCounts()}<small class="regime-caveat">仅作背景：2022–2026回测中，按大盘趋势进出（如跌破200日线换国债）跑输一直持有沪深300，因此不作为买卖信号。</small>`;
   renderIndexStrip();
 }
 function trapFocus(e) {
@@ -972,8 +972,8 @@ function trackPanel(tr) {
     tr.legacy ? `<span>原规则(不跳过)对照 ${pct(tr.legacy.total)}</span>` : '',
   ];
   const head =
-    `<b>纸面跟踪 ${verdict}</b><span>自 ${escapeHTML(weekly.track_start)} 收盘信号起 · ${tr.weeks} 周 · 次日开盘成交` +
-    ` · 已扣单边${(weekly.cost * 100).toFixed(1)}%成本</span>`;
+    `<b>纸面跟踪 ${verdict}</b><span>自 ${escapeHTML(weekly.track_start)} 收盘信号起 ${tr.weeks} 周，次日开盘成交，` +
+    `已扣单边${(weekly.cost * 100).toFixed(1)}%成本</span>`;
   return `<div class="track"><div class="track-head">${head}</div>${chart}<div class="track-legend">${legend.join('')}</div></div>`;
 }
 function trackPending() {
@@ -986,11 +986,11 @@ function pickCard(p, i) {
   const near = finite(p.near_high) ? (p.near_high > -0.0005 ? '处于新高' : '距高 ' + pct(p.near_high)) : '距高 —';
   return [
     `<button class="pick-card" data-code="${p.ticker}"><span class="pick-rank">${i + 1}</span>`,
-    `<b>${etfName(p.ticker)}</b><small>${p.ticker}${weekly.buy.includes(p.ticker) ? ' · <em>新进</em>' : ''}</small>`,
+    `<b>${etfName(p.ticker)}</b><small>${p.ticker}${weekly.buy.includes(p.ticker) ? ' <em>新进</em>' : ''}</small>`,
     `<span class="pick-metric" title="排序依据：${weekly.skip}个交易日前的收盘价相对当时250日最高收盘价">`,
     `${p.signal > -0.0005 ? '5日前处于新高' : '5日前距高 ' + pct(p.signal)}</span>`,
     premiumChip(state.data.find(x => x.ticker === p.ticker) || {}),
-    `<span class="pick-sub">当前${near} · 60日 ${pct(p.r60)}</span></button>`,
+    `<span class="pick-sub">当前${near}，60日 ${pct(p.r60)}</span></button>`,
   ].join('');
 }
 function renderWeekly() {
@@ -1003,14 +1003,34 @@ function renderWeekly() {
   }
   const next = weekly.holding_from === 'next';
   const nm = t => `${etfName(t)}<small> ${t}</small>`;
-  const title = next
-    ? `下周清单 · ${escapeHTML(weekly.trade_date)} 开盘调仓`
-    : `本周持有 · ${escapeHTML(weekly.trade_date)} 已开盘调仓`;
-  const trades = `<div class="trade-lines">
-    <div class="trade sell"><span>卖出</span><b>${weekly.sell.length ? weekly.sell.map(nm).join('、') : '无'}</b></div>
-    <div class="trade buy"><span>买入</span><b>${weekly.buy.length ? weekly.buy.map(nm).join('、') : '无'}</b></div>
-    <div class="trade hold"><span>继续持有</span><b>${weekly.hold.length ? weekly.hold.map(nm).join('、') : '无'}</b></div>
-  </div><p class="weekly-note muted">${next ? `依据 ${escapeHTML(weekly.rebalance_date)} 收盘数据，${escapeHTML(weekly.trade_date)} 开盘按等权（各约20%）调整。` : `依据 ${escapeHTML(weekly.rebalance_date)} 收盘数据，已于 ${escapeHTML(weekly.trade_date)} 开盘调整。`}${weekly.previous_date ? '' : '首次建仓。'}</p>`;
+  const names = list =>
+    list
+      .map((t, i) => `<span class="name">${escapeHTML(shortName(t))}${i < list.length - 1 ? '、' : ''}</span>`)
+      .join('');
+  const moved = weekly.buy.length + weekly.sell.length > 0;
+  const day = escapeHTML(`${Number(weekly.trade_date.slice(5, 7))}月${Number(weekly.trade_date.slice(8))}日`);
+  const title = !next
+    ? `本周持有${names(weekly.picks.map(p => p.ticker))}`
+    : !moved
+      ? `${day}开盘不用调仓，继续持有${weekly.hold.length}只`
+      : `${day}开盘${[weekly.sell.length ? `卖出${names(weekly.sell)}` : '', weekly.buy.length ? `买入${names(weekly.buy)}` : ''].filter(Boolean).join('，')}`;
+  const basis = next
+    ? `依据 ${escapeHTML(weekly.rebalance_date)} 收盘数据，${escapeHTML(weekly.trade_date)} 开盘按等权（各约20%）调整。`
+    : `依据 ${escapeHTML(weekly.rebalance_date)} 收盘数据，已于 ${escapeHTML(weekly.trade_date)} 开盘调整。`;
+  const trades =
+    `<p class="weekly-basis">${basis}${weekly.previous_date ? '' : '首次建仓。'}${moved ? '' : `这次没有买卖，${weekly.hold.length}只都继续持有。`}</p>` +
+    (moved
+      ? `<div class="trade-lines">${[
+          ['sell', '卖出', weekly.sell],
+          ['buy', '买入', weekly.buy],
+          ['hold', '继续持有', weekly.hold],
+        ]
+          .map(
+            ([k, label, list]) =>
+              `<div class="trade ${k}"><span>${label}</span><b>${list.length ? list.map(nm).join('、') : '无'}</b></div>`,
+          )
+          .join('')}</div>`
+      : '');
   const cards = weekly.picks.map((p, i) => pickCard(p, i)).join('');
   const byCluster = {};
   weekly.picks.forEach(p => {
@@ -1030,7 +1050,7 @@ function renderWeekly() {
     ? `<p class="weekly-note warn">溢价提示：${hot.map(r => `${etfName(r.ticker)} 溢价 ${(r.premium * 100).toFixed(1)}%`).join('、')}（相对 ${escapeHTML(hot[0].nav_date || '最新')} 单位净值）。开盘按场内价买入要承担这部分溢价，溢价回落时即使标的指数不跌也会亏损。规则本身不按溢价过滤（缺少历史溢价数据，无法回测），请自行判断。</p>`
     : '';
   const prov = weekly.provisional
-    ? `<p class="weekly-note">按今日收盘，下次调仓的前5：${weekly.provisional.map(p => etfName(p.ticker)).join('、')}（周五收盘后确定）</p>`
+    ? `<p class="weekly-note">按今日收盘，下次调仓的前${weekly.provisional.length}：${weekly.provisional.map(p => etfName(p.ticker)).join('、')}（周五收盘后确定）</p>`
     : '';
   const tr = weekly.track;
   const track = tr ? trackPanel(tr) : trackPending();
@@ -1052,12 +1072,166 @@ function renderWeekly() {
         (lg.outside_window?.length
           ? `<p class="weekly-note warn">有 ${lg.outside_window.length} 周记录（最早 ${escapeHTML(lg.outside_window[0])}）超出本次抓取的历史窗口，纸面跟踪暂未计入这些周，需要分段抓取历史或保存净值。</p>`
           : '');
-  box.innerHTML = `<div class="panel-head"><div><p class="section-kicker">周度清单 · 250日高点轮动 v2</p><h2>${title}</h2></div><span class="badge">前${weekly.top_n}名 · 等权 · 每周一次</span></div>
-  ${trades}<div class="pick-grid">${cards}</div>${concNote}${premNote}${prov}${track}${ledgerNote}
-  <details class="weekly-rules"><summary>规则与回测</summary><p class="weekly-note muted">每周最后一个交易日收盘后，在权益类ETF中按“${weekly.skip}个交易日前距250日最高收盘价的距离”选前5只，下一交易日开盘等权调仓。${escapeHTML(btText())}应按+5%～+12%的保守预期看待。观察池为事后挑选，以纸面跟踪为准。仅为规则计算结果，不构成投资建议。</p></details>`;
+  box.innerHTML = `<h2 class="headline">${title}</h2>${trades}
+  <div class="ruler-block"><h3>离250日高点还有多远</h3><div class="ruler" id="ruler" role="group" aria-label="符合成交额要求的权益ETF离250日最高收盘价的距离"></div>
+  <p class="chart-note">左端是250日新高，按 ${escapeHTML(payload.asof)} 收盘计算。上方是清单里的${weekly.picks.length}只，下方写名字的是评分最高、但不在清单里的几只。虚线是${next ? '这次' : '上次'}调仓时第${weekly.picks.length}名的位置；排名用调仓日往前${weekly.skip}个交易日的收盘价，所以和今天的位置会有出入。</p></div>
+  <div class="panel"><div class="pick-grid">${cards}</div>${concNote}${premNote}${prov}</div>
+  <div class="panel track-panel">${track}${ledgerNote}
+  <details class="weekly-rules"><summary>规则与回测</summary><p class="weekly-note muted">每周最后一个交易日收盘后，在权益类ETF中按“${weekly.skip}个交易日前距250日最高收盘价的距离”选前5只，下一交易日开盘等权调仓。${escapeHTML(btText())}应按+5%～+12%的保守预期看待。观察池为事后挑选，以纸面跟踪为准。仅为规则计算结果，不构成投资建议。</p></details></div>`;
+  renderRuler();
   box
     .querySelectorAll('.pick-card')
     .forEach(b => b.addEventListener('click', () => openDrawer(state.data.find(x => x.ticker === b.dataset.code))));
+}
+// The jade ruler: how far every ETF the weekly rule can pick sits below its 250-day closing high.
+// Holdings are flagged above it; the best-scoring names that missed the list are flagged below.
+const MIN_TURNOVER = 2e7; // same floor as strategy.py
+let rulerDrawn = false;
+function renderRuler() {
+  const host = $('#ruler');
+  if (!host) return;
+  const rows = payload.rows.filter(
+    x =>
+      finite(x.near_high250) &&
+      (weeklySet.has(x.ticker) || (x.eligible && x.asset_class === 'equity' && x.adtv20 >= MIN_TURNOVER)),
+  );
+  host.innerHTML = '';
+  if (!rows.length) return;
+  const W = Math.max(300, host.clientWidth || 700),
+    small = W < 600,
+    pad = small ? 10 : 18,
+    step = small ? 20 : 24,
+    bar = small ? 34 : 44,
+    r = small ? 3.6 : 5;
+  const max = Math.ceil(Math.max(10, ...rows.map(x => -x.near_high250 * 100)) / 10) * 10;
+  const xp = v => pad + ((-v * 100) / max) * (W - 2 * pad);
+  const svg = svgEl('svg', { viewBox: `0 0 ${W} 10`, width: W, class: rulerDrawn ? '' : 'fresh' });
+  rulerDrawn = true;
+  host.append(svg);
+  const back = svgEl('g'),
+    front = svgEl('g');
+  svg.append(back, front);
+  // Flags: text starts at its own pole and takes the nearest level where it crosses nothing.
+  const layout = items => {
+    const placed = [];
+    [...items]
+      .sort((a, b) => b.x - a.x)
+      .forEach(f => {
+        f.el = svgEl('text', { class: `flag ${f.cls}` });
+        f.el.append(svgEl('tspan', {}, f.name), svgEl('tspan', { dx: 5, class: 'flag-value' }, f.value));
+        front.append(f.el);
+        const w = f.el.getBBox().width + 6;
+        f.left = f.x + w > W;
+        [f.x0, f.x1] = f.left ? [f.x - w, f.x] : [f.x, f.x + w];
+        const clash = level =>
+          placed.some(
+            p =>
+              (p.level === level && f.x0 < p.x1 && p.x0 < f.x1) ||
+              (p.level > level && p.x >= f.x0 && p.x <= f.x1) ||
+              (p.level < level && f.x >= p.x0 && f.x <= p.x1),
+          );
+        f.level = 0;
+        while (clash(f.level)) f.level++;
+        placed.push(f);
+      });
+    return Math.max(-1, ...placed.map(f => f.level)) + 1;
+  };
+  const flag = (x, cls) => ({
+    x: xp(x.near_high250),
+    name: shortName(x.ticker),
+    value: x.near_high250 === 0 ? '新高' : pct(x.near_high250),
+    cls,
+    row: x,
+  });
+  const top = rows.filter(x => weeklySet.has(x.ticker)).map(x => flag(x, 'pick'));
+  const missed = rows
+    .filter(x => !weeklySet.has(x.ticker) && finite(x.score))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, small ? 4 : 7)
+    .map(x => flag(x, 'missed'));
+  const cut = weekly.picks.at(-1)?.signal;
+  const line = finite(cut)
+    ? {
+        x: xp(cut),
+        name: `${weekly.holding_from === 'next' ? '这次' : '上次'}第${weekly.picks.length}名`,
+        value: pct(cut),
+        cls: 'cut',
+      }
+    : null;
+  const y0 = layout(top) * step + 10,
+    y1 = y0 + bar;
+  // The ruler itself, with engraved graduations.
+  front.append(svgEl('rect', { x: 0, y: y0, width: W, height: bar, rx: small ? 7 : 9, class: 'ruler-bar' }));
+  for (let p = 0; p <= max; p += small ? 2 : 1) {
+    const x = xp(-p / 100),
+      long = p % 10 === 0,
+      h = long ? bar * 0.42 : p % 5 === 0 ? bar * 0.3 : bar * 0.17;
+    front.append(svgEl('line', { x1: x, x2: x, y1: y0, y2: y0 + h, class: `ruler-tick${long ? ' long' : ''}` }));
+    if (long)
+      front.append(
+        svgEl(
+          'text',
+          {
+            x: p === 0 ? 8 : p === max ? W - 8 : x,
+            y: y1 - (small ? 6 : 8),
+            'text-anchor': p === 0 ? 'start' : p === max ? 'end' : 'middle',
+            class: 'ruler-figure',
+          },
+          p === 0 ? '新高' : `${p}%`,
+        ),
+      );
+  }
+  // Everything else hangs below the ruler, stacked where it is crowded.
+  const lanes = [],
+    below = layout(line ? [...missed, line] : missed),
+    [from, to] = [Math.min(W, ...missed.map(f => f.x0)), Math.max(0, ...missed.map(f => f.x1))];
+  let deep = 0,
+    hang = 0;
+  rows
+    .filter(x => !weeklySet.has(x.ticker))
+    .sort((a, b) => b.near_high250 - a.near_high250)
+    .forEach(x => {
+      const cx = xp(x.near_high250);
+      let k = lanes.findIndex(last => cx - last >= 2 * r + 1.5);
+      if (k < 0) k = lanes.push(0) - 1;
+      lanes[k] = cx;
+      deep = Math.max(deep, k + 1);
+      if (cx >= from && cx <= to) hang = Math.max(hang, k + 1);
+      const cy = y1 + 7 + r + k * (2 * r + 2),
+        named = missed.find(f => f.row === x);
+      if (named) named.y = cy;
+      const dot = svgEl('circle', { cx, cy, r, class: `dot ruler-dot${named ? ' named' : ''}` });
+      bindDot(dot, x);
+      // The table lists every ETF for keyboard users; only flagged dots take focus here.
+      if (!named) dot.removeAttribute('tabindex');
+      front.append(dot);
+    });
+  // Flags start right under the dots they share space with, not under the deepest stack.
+  const y2 = y1 + 7 + hang * (2 * r + 2);
+  const text = (f, y) => {
+    f.el.setAttribute('x', f.left ? f.x - 6 : f.x + 6);
+    f.el.setAttribute('text-anchor', f.left ? 'end' : 'start');
+    f.el.setAttribute('y', y);
+    if (!f.row) return;
+    f.el.addEventListener('click', () => openDrawer(f.row));
+  };
+  top.forEach(f => {
+    const y = y0 - 10 - f.level * step;
+    back.append(svgEl('line', { x1: f.x, x2: f.x, y1: y - 11, y2: y0, class: 'pole pick' }));
+    const pin = svgEl('circle', { cx: f.x, cy: y0, r: r + 1, class: 'dot ruler-pin' });
+    bindDot(pin, f.row);
+    front.append(pin);
+    text(f, y);
+  });
+  [...missed, ...(line ? [line] : [])].forEach(f => {
+    const y = y2 + 18 + f.level * step;
+    back.append(svgEl('line', { x1: f.x, x2: f.x, y1: f.y ?? y0, y2: y + 3, class: `pole ${f.cls}` }));
+    text(f, y);
+  });
+  if (line) front.append(svgEl('line', { x1: line.x, x2: line.x, y1: y0, y2: y2 + 4, class: 'pole cut' }));
+  const H = Math.max(y2 + 24 + Math.max(0, below - 1) * step, y1 + 10 + deep * (2 * r + 2));
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.setAttribute('height', H);
 }
 function renderIndexStrip() {
   const box = $('#indexStrip'),
@@ -1075,10 +1249,11 @@ function renderIndexStrip() {
           `<span class="ma ${x.above[k] ? 'on' : ''}" title="收盘${x.above[k] ? '高于' : '低于'}${k}日均线">${k}</span>`,
       )
       .join('');
+  const deepest = Math.max(0.01, ...list.map(x => (finite(x.near_high) ? -x.near_high : 0)));
   const cards = list
     .map(
       x =>
-        `<button class="index-card" data-code="${x.ticker}"><div class="index-top"><b>${escapeHTML(x.name)}</b><span class="index-trend ${trendCls[x.trend]}">${trendName[x.trend]}</span></div><div class="index-near">${finite(x.near_high) ? (x.near_high === 0 ? '250日新高' : '距高点 ' + pct(x.near_high)) : '—'}</div><div class="index-ma">均线 ${ma(x)}</div><div class="index-ret"><span class="${cls(x.r20)}">20日 ${pct(x.r20)}</span><span class="${cls(x.r60)}">60日 ${pct(x.r60)}</span></div></button>`,
+        `<button class="index-card" data-code="${x.ticker}"><b>${escapeHTML(x.name)}</b><span class="index-gap"><i style="width:${finite(x.near_high) ? ((-x.near_high / deepest) * 100).toFixed(1) : 0}%"></i></span><span class="index-near">${finite(x.near_high) ? (x.near_high === 0 ? '新高' : pct(x.near_high)) : '—'}</span><span class="index-ma">${ma(x)}</span><span class="index-ret ${cls(x.r20)}">${pct(x.r20)}</span><span class="index-ret ${cls(x.r60)}">${pct(x.r60)}</span><span class="index-trend ${trendCls[x.trend]}">${trendName[x.trend]}</span></button>`,
     )
     .join('');
   const nh = list.filter(x => finite(x.near_high));
@@ -1105,7 +1280,7 @@ function renderIndexStrip() {
   if (pickAvg != null)
     lead += `；周度清单5只平均距高点 ${pct(pickAvg)}${pickAvg - (best ? best.near_high : 0) > 0.03 ? '，强势集中在宽基之外的板块' : ''}。`;
   else lead += '。';
-  box.innerHTML = `<p class="index-lead">${lead}</p><div class="index-grid">${cards}</div>`;
+  box.innerHTML = `<div class="index-grid"><div class="index-card index-head" aria-hidden="true"><span>宽基指数</span><span>距250日高</span><span></span><span>站上均线</span><span>20日</span><span>60日</span><span>排列</span></div>${cards}</div><p class="index-lead">${lead}</p>`;
   box.querySelectorAll('.index-card').forEach(b =>
     b.addEventListener('click', () => {
       const r = state.data.find(x => x.ticker === b.dataset.code);
