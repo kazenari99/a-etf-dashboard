@@ -344,48 +344,76 @@ h1 {
   font-size: 14px;
   font-weight: 600;
 }
-.ruler-dot {
-  fill: var(--jade-mark);
-  fill-opacity: 0.4;
+.ruler-group {
+  margin-top: 14px;
 }
-.ruler-dot.named {
-  fill: var(--text);
-  fill-opacity: 1;
+.ruler-title {
+  color: var(--muted);
+  font-size: 0.87rem;
 }
-.ruler-pin {
-  fill: var(--clay);
-  stroke: var(--bg);
-  stroke-width: 2.5;
-}
-.pole {
-  stroke: var(--line-strong);
-  stroke-width: 1;
-}
-.pole.pick {
-  stroke: var(--clay);
-  stroke-width: 1.6;
-}
-.pole.cut {
-  stroke: var(--text);
-  stroke-dasharray: 3 3;
-  stroke-width: 1.4;
-}
-.flag {
-  fill: var(--text);
-  font-size: 14.5px;
-  font-weight: 600;
+.ruler-row {
+  display: grid;
+  grid-template-columns: var(--ruler-left) minmax(0, 1fr) var(--ruler-right);
+  align-items: center;
+  width: 100%;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
   cursor: pointer;
 }
-.flag.pick {
-  fill: var(--clay-text);
-  font-size: 15.5px;
+.ruler-row:hover {
+  background: var(--panel-hover);
 }
-.flag.cut {
-  cursor: default;
+.ruler-name {
+  padding-right: 8px;
+  font-weight: 600;
+  line-height: 1.25;
 }
-.flag-value {
-  fill: var(--muted);
+.ruler-line {
+  display: flex;
+  align-items: center;
+}
+.ruler-line i {
+  position: relative;
+  flex: none;
+  height: 3px;
+  background: var(--line-strong);
+}
+.ruler-line i::after {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--text);
+  content: '';
+  transform: translate(50%, -50%);
+}
+.ruler-row b {
+  margin-left: 14px;
+  color: var(--text-2);
   font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ruler-group.pick .ruler-name {
+  color: var(--clay-text);
+}
+.ruler-group.pick .ruler-line i,
+.ruler-group.pick .ruler-line i::after {
+  background: var(--clay);
+}
+.ruler-group.rest svg {
+  margin-top: 8px;
+}
+.ruler-dot {
+  fill: var(--jade-mark);
+  fill-opacity: 0.7;
 }
 .chart-note,
 .detail-note,
@@ -1508,12 +1536,6 @@ button.heat-row:hover {
   }
   .ruler-block {
     margin: 24px 0 20px;
-  }
-  .flag {
-    font-size: 13px;
-  }
-  .flag.pick {
-    font-size: 14px;
   }
   .ruler-figure {
     font-size: 12px;

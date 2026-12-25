@@ -1102,7 +1102,7 @@ function renderWeekly() {
           : '');
   box.innerHTML = `<h2 class="headline">${title}</h2>${trades}
   <div class="ruler-block"><h3>离250日高点还有多远</h3><div class="ruler" id="ruler" role="group" aria-label="符合成交额要求的权益ETF离250日最高收盘价的距离"></div>
-  <p class="chart-note">左端是250日新高，按 ${escapeHTML(payload.asof)} 收盘计算。上方是清单里的${weekly.picks.length}只，下方写名字的是评分最高、但不在清单里的几只。虚线是${next ? '这次' : '上次'}调仓时第${weekly.picks.length}名的位置；排名用调仓日往前${weekly.skip}个交易日的收盘价，所以和今天的位置会有出入。</p></div>
+  <p class="chart-note">线越短，离250日最高收盘价越近，按 ${escapeHTML(payload.asof)} 收盘计算。清单是按${next ? '这次' : '上次'}调仓日往前${weekly.skip}个交易日的收盘价排的，所以今天离高点更近的，不一定在清单里。</p></div>
   <div class="panel"><div class="pick-grid">${cards}</div>${concNote}${premNote}${prov}</div>
   <div class="panel track-panel">${track}${ledgerNote}
   <details class="weekly-rules"><summary>规则与回测</summary><p class="weekly-note muted">每周最后一个交易日收盘后，在权益类ETF中按“${weekly.skip}个交易日前距250日最高收盘价的距离”选前5只，下一交易日开盘等权调仓。${escapeHTML(btText())}应按+5%～+12%的保守预期看待。观察池为事后挑选，以纸面跟踪为准。仅为规则计算结果，不构成投资建议。</p></details></div>`;
@@ -1111,155 +1111,104 @@ function renderWeekly() {
     .querySelectorAll('.pick-card')
     .forEach(b => b.addEventListener('click', () => openDrawer(state.data.find(x => x.ticker === b.dataset.code))));
 }
-// The jade ruler: how far every ETF the weekly rule can pick sits below its 250-day closing high.
-// Holdings are flagged above it; the best-scoring names that missed the list are flagged below.
+// The jade ruler: how far the ETFs the weekly rule can pick sit below their 250-day closing high.
+// One row per named ETF on the ruler's scale, so name, distance and figure read straight across.
 const MIN_TURNOVER = 2e7; // same floor as strategy.py
+const RUNNERS_UP = 4;
 let rulerDrawn = false;
 function renderRuler() {
   const host = $('#ruler');
   if (!host) return;
-  const rows = payload.rows.filter(
-    x =>
-      finite(x.near_high250) &&
-      (weeklySet.has(x.ticker) || (x.eligible && x.asset_class === 'equity' && x.adtv20 >= MIN_TURNOVER)),
-  );
+  const rows = payload.rows
+    .filter(
+      x =>
+        finite(x.near_high250) &&
+        (weeklySet.has(x.ticker) || (x.eligible && x.asset_class === 'equity' && x.adtv20 >= MIN_TURNOVER)),
+    )
+    .sort((a, b) => b.near_high250 - a.near_high250);
   host.innerHTML = '';
   if (!rows.length) return;
-  const W = Math.max(300, host.clientWidth || 700),
+  const picks = rows.filter(x => weeklySet.has(x.ticker)),
+    others = rows.filter(x => !weeklySet.has(x.ticker)),
+    next = others.slice(0, RUNNERS_UP),
+    rest = others.slice(RUNNERS_UP);
+  const W = Math.max(280, host.clientWidth || 700),
     small = W < 600,
-    pad = small ? 10 : 18,
-    step = small ? 20 : 24,
-    bar = small ? 34 : 44,
-    r = small ? 3.6 : 5;
+    left = small ? 100 : 132, // name column
+    right = small ? 58 : 76, // room for the figure after the longest line
+    span = W - left - right,
+    bar = small ? 32 : 40,
+    r = small ? 3.4 : 5;
   const max = Math.ceil(Math.max(10, ...rows.map(x => -x.near_high250 * 100)) / 10) * 10;
-  const xp = v => pad + ((-v * 100) / max) * (W - 2 * pad);
-  const svg = svgEl('svg', { viewBox: `0 0 ${W} 10`, width: W, class: rulerDrawn ? '' : 'fresh' });
-  rulerDrawn = true;
-  host.append(svg);
-  const back = svgEl('g'),
-    front = svgEl('g');
-  svg.append(back, front);
-  // Flags: text starts at its own pole and takes the nearest level where it crosses nothing.
-  const layout = items => {
-    const placed = [];
-    [...items]
-      .sort((a, b) => b.x - a.x)
-      .forEach(f => {
-        f.el = svgEl('text', { class: `flag ${f.cls}` });
-        f.el.append(svgEl('tspan', {}, f.name), svgEl('tspan', { dx: 5, class: 'flag-value' }, f.value));
-        front.append(f.el);
-        const w = f.el.getBBox().width + 6;
-        f.left = f.x + w > W;
-        [f.x0, f.x1] = f.left ? [f.x - w, f.x] : [f.x, f.x + w];
-        const clash = level =>
-          placed.some(
-            p =>
-              (p.level === level && f.x0 < p.x1 && p.x0 < f.x1) ||
-              (p.level > level && p.x >= f.x0 && p.x <= f.x1) ||
-              (p.level < level && f.x >= p.x0 && f.x <= p.x1),
-          );
-        f.level = 0;
-        while (clash(f.level)) f.level++;
-        placed.push(f);
-      });
-    return Math.max(-1, ...placed.map(f => f.level)) + 1;
-  };
-  const flag = (x, cls) => ({
-    x: xp(x.near_high250),
-    name: shortName(x.ticker),
-    value: x.near_high250 === 0 ? '新高' : pct(x.near_high250),
-    cls,
-    row: x,
+  const xp = v => left + ((-v * 100) / max) * span;
+  host.style.setProperty('--ruler-left', `${left}px`);
+  host.style.setProperty('--ruler-right', `${right}px`);
+
+  const ruler = svgEl('svg', {
+    viewBox: `0 0 ${W} ${bar}`,
+    width: W,
+    height: bar,
+    class: rulerDrawn ? '' : 'fresh',
+    'aria-hidden': 'true',
   });
-  const top = rows.filter(x => weeklySet.has(x.ticker)).map(x => flag(x, 'pick'));
-  const missed = rows
-    .filter(x => !weeklySet.has(x.ticker) && finite(x.score))
-    .sort((a, b) => b.score - a.score)
-    .slice(0, small ? 4 : 7)
-    .map(x => flag(x, 'missed'));
-  const cut = weekly.picks.at(-1)?.signal;
-  const line = finite(cut)
-    ? {
-        x: xp(cut),
-        name: `${weekly.holding_from === 'next' ? '这次' : '上次'}第${weekly.picks.length}名`,
-        value: pct(cut),
-        cls: 'cut',
-      }
-    : null;
-  const y0 = layout(top) * step + 10,
-    y1 = y0 + bar;
-  // The ruler itself, with engraved graduations.
-  front.append(svgEl('rect', { x: 0, y: y0, width: W, height: bar, rx: small ? 7 : 9, class: 'ruler-bar' }));
-  for (let p = 0; p <= max; p += small ? 2 : 1) {
+  rulerDrawn = true;
+  ruler.append(svgEl('rect', { x: 0, y: 0, width: W, height: bar, rx: small ? 7 : 9, class: 'ruler-bar' }));
+  const figureEvery = small && max > 40 ? 20 : 10;
+  for (let p = 0; p <= max; p += small ? 5 : 1) {
     const x = xp(-p / 100),
       long = p % 10 === 0,
-      h = long ? bar * 0.42 : p % 5 === 0 ? bar * 0.3 : bar * 0.17;
-    front.append(svgEl('line', { x1: x, x2: x, y1: y0, y2: y0 + h, class: `ruler-tick${long ? ' long' : ''}` }));
-    if (long)
-      front.append(
-        svgEl(
-          'text',
-          {
-            x: p === 0 ? 8 : p === max ? W - 8 : x,
-            y: y1 - (small ? 6 : 8),
-            'text-anchor': p === 0 ? 'start' : p === max ? 'end' : 'middle',
-            class: 'ruler-figure',
-          },
-          p === 0 ? '新高' : `${p}%`,
-        ),
+      h = bar * (long ? 0.36 : p % 5 === 0 ? 0.26 : 0.15);
+    ruler.append(svgEl('line', { x1: x, x2: x, y1: bar - h, y2: bar, class: `ruler-tick${long ? ' long' : ''}` }));
+    if (p % figureEvery === 0)
+      ruler.append(
+        svgEl('text', { x, y: bar * 0.5, 'text-anchor': 'middle', class: 'ruler-figure' }, p === 0 ? '新高' : `-${p}%`),
       );
   }
-  // Everything else hangs below the ruler, stacked where it is crowded.
-  const lanes = [],
-    below = layout(line ? [...missed, line] : missed),
-    [from, to] = [Math.min(W, ...missed.map(f => f.x0)), Math.max(0, ...missed.map(f => f.x1))];
-  let deep = 0,
-    hang = 0;
-  rows
-    .filter(x => !weeklySet.has(x.ticker))
-    .sort((a, b) => b.near_high250 - a.near_high250)
-    .forEach(x => {
-      const cx = xp(x.near_high250);
-      let k = lanes.findIndex(last => cx - last >= 2 * r + 1.5);
-      if (k < 0) k = lanes.push(0) - 1;
-      lanes[k] = cx;
-      deep = Math.max(deep, k + 1);
-      if (cx >= from && cx <= to) hang = Math.max(hang, k + 1);
-      const cy = y1 + 7 + r + k * (2 * r + 2),
-        named = missed.find(f => f.row === x);
-      if (named) named.y = cy;
-      const dot = svgEl('circle', { cx, cy, r, class: `dot ruler-dot${named ? ' named' : ''}` });
-      bindDot(dot, x);
-      // The table lists every ETF for keyboard users; only flagged dots take focus here.
-      if (!named) dot.removeAttribute('tabindex');
-      front.append(dot);
-    });
-  // Flags start right under the dots they share space with, not under the deepest stack.
-  const y2 = y1 + 7 + hang * (2 * r + 2);
-  const text = (f, y) => {
-    f.el.setAttribute('x', f.left ? f.x - 6 : f.x + 6);
-    f.el.setAttribute('text-anchor', f.left ? 'end' : 'start');
-    f.el.setAttribute('y', y);
-    if (!f.row) return;
-    f.el.addEventListener('click', () => openDrawer(f.row));
+  host.append(ruler);
+
+  const group = (title, list, kind) => {
+    if (!list.length) return;
+    const box = document.createElement('div');
+    box.className = `ruler-group ${kind}`;
+    box.innerHTML =
+      `<p class="ruler-title">${title}</p>` +
+      list
+        .map(
+          x =>
+            `<button class="ruler-row" data-code="${x.ticker}"><span class="ruler-name">${escapeHTML(shortName(x.ticker))}</span><span class="ruler-line"><i style="width:${(((-x.near_high250 * 100) / max) * 100).toFixed(2)}%"></i><b>${x.near_high250 === 0 ? '新高' : pct(x.near_high250)}</b></span></button>`,
+        )
+        .join('');
+    host.append(box);
   };
-  top.forEach(f => {
-    const y = y0 - 10 - f.level * step;
-    back.append(svgEl('line', { x1: f.x, x2: f.x, y1: y - 11, y2: y0, class: 'pole pick' }));
-    const pin = svgEl('circle', { cx: f.x, cy: y0, r: r + 1, class: 'dot ruler-pin' });
-    bindDot(pin, f.row);
-    front.append(pin);
-    text(f, y);
+  group(`清单里的${picks.length}只`, picks, 'pick');
+  group(`没进清单、离高点最近的${next.length}只`, next, 'next');
+  host
+    .querySelectorAll('.ruler-row')
+    .forEach(b => b.addEventListener('click', () => openDrawer(rows.find(x => x.ticker === b.dataset.code))));
+  if (!rest.length) return;
+
+  // Everyone else: one dot each on the same scale, stacked where it is crowded.
+  const box = document.createElement('div');
+  box.className = 'ruler-group rest';
+  box.innerHTML = `<p class="ruler-title">其余${rest.length}只，一个点是一只</p>`;
+  const swarm = svgEl('svg', { width: W }),
+    lanes = [];
+  rest.forEach(x => {
+    const cx = xp(x.near_high250);
+    let k = lanes.findIndex(last => cx - last >= 2 * r + 1.5);
+    if (k < 0) k = lanes.push(0) - 1;
+    lanes[k] = cx;
+    const dot = svgEl('circle', { cx, cy: r + 2 + k * (2 * r + 2), r, class: 'dot ruler-dot' });
+    bindDot(dot, x);
+    // The table lists every ETF for keyboard users.
+    dot.removeAttribute('tabindex');
+    swarm.append(dot);
   });
-  [...missed, ...(line ? [line] : [])].forEach(f => {
-    const y = y2 + 18 + f.level * step;
-    back.append(svgEl('line', { x1: f.x, x2: f.x, y1: f.y ?? y0, y2: y + 3, class: `pole ${f.cls}` }));
-    text(f, y);
-  });
-  if (line) front.append(svgEl('line', { x1: line.x, x2: line.x, y1: y0, y2: y2 + 4, class: 'pole cut' }));
-  const H = Math.max(y2 + 24 + Math.max(0, below - 1) * step, y1 + 10 + deep * (2 * r + 2));
-  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  svg.setAttribute('height', H);
+  const H = 4 + lanes.length * (2 * r + 2);
+  swarm.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  swarm.setAttribute('height', H);
+  box.append(swarm);
+  host.append(box);
 }
 function renderIndexStrip() {
   const box = $('#indexStrip'),
