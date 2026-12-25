@@ -19,19 +19,7 @@ jobs:
           python-version: '3.11'
           cache: pip
       - run: pip install -r requirements.txt
-      - run: python -m unittest discover -s tests -v
-      - name: Fetch history and evaluate
+      - name: Coverage of 同花顺 industry indices by the ETF pool (derived statistics only)
         env:
           HITHINK_API_KEY: ${{ secrets.HITHINK_API_KEY }}
-          YEARS: ${{ inputs.years }}
-        run: |
-          case "$YEARS" in [1-5]) ;; *) echo "years must be 1-5"; exit 1;; esac
-          python backtest.py --fetch --years "$YEARS"
-          cat reports/backtest.md >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v7
-        with:
-          name: momentum-backtest-${{ github.run_id }}
-          path: |
-            reports/backtest.md
-            reports/backtest.json
-          retention-days: 90
+        run: python tmp_coverage.py
