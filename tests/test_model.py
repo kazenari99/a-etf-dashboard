@@ -76,6 +76,67 @@ class ModelTests(unittest.TestCase):
         self.assertEqual(plain, ['Momentum', 'Pullback watch', 'Avoid / broken'])
         self.assertEqual(held, ['Momentum', 'Momentum', 'Avoid / broken'])
 
+    @staticmethod
+    def close_panel(series, n=200):
+        idx = [f'd{i:03d}' for i in range(n)]
+        return {'close': pd.DataFrame(series, index=idx), 'benchmark': 'B'}
+
+    def test_rotation_quadrants_follow_relative_trend_and_its_direction(self):
+        t = np.linspace(0, 1, 200)
+        p = self.close_panel(
+            {
+                'B': np.full(200, 100.0),
+                'UP': 100 * np.exp(0.4 * t**2),  # strong and accelerating
+                'FADE': np.concatenate([np.linspace(100, 140, 185), np.linspace(140, 138, 15)]),
+                'DOWN': 100 * np.exp(-0.4 * t**2),
+                'REB': np.concatenate([np.linspace(140, 100, 192), np.linspace(100, 102, 8)]),
+            }
+        )
+        x, y = model.rotation(p)
+        last = {c: model.quadrant(x[c].iloc[-1], y[c].iloc[-1]) for c in ('UP', 'FADE', 'DOWN', 'REB')}
+        self.assertEqual(last, {'UP': 'Leading', 'FADE': 'Weakening', 'DOWN': 'Lagging', 'REB': 'Improving'})
+        q = model.quadrant_panel(x, y)
+        self.assertEqual(q['UP'].iloc[-1], 'Leading')
+        self.assertTrue(q['UP'].iloc[: model.ROT_BASE].isna().all())  # needs a full baseline first
+        self.assertIsNone(model.quadrant(float('nan'), 1.0))
+        # Causal: changing the last bar does not change earlier values.
+        p2 = self.close_panel({k: v.copy() for k, v in p['close'].items()})
+        p2['close'].iloc[-1, 1] *= 1.5
+        x2, _ = model.rotation(p2)
+        pd.testing.assert_series_equal(x['UP'].iloc[:-1], x2['UP'].iloc[:-1])
+
+    def test_13612w_weights_recent_months_and_needs_a_year(self):
+        n = 300
+        c = np.full(n, 100.0)
+        c[-21:] = 110.0  # +10% inside the last month (the bar 21 sessions back is still 100)
+        p = self.close_panel({'A': c, 'B': np.full(n, 100.0)}, n)
+        m = model.m13612w(p)
+        self.assertAlmostEqual(m['A'].iloc[-1], (12 * 0.1 + 4 * 0.1 + 2 * 0.1 + 0.1) / 4)
+        self.assertTrue(m['A'].iloc[:252].isna().all())
+
+    def test_three_factor_prefers_lower_volatility_at_equal_returns(self):
+        idx = ['d']
+        panel = {
+            'r120': pd.DataFrame({'A': [0.1], 'B': [0.1], 'C': [0.0]}, index=idx),
+            'r60': pd.DataFrame({'A': [0.05], 'B': [0.05], 'C': [0.0]}, index=idx),
+            'vol60': pd.DataFrame({'A': [0.1], 'B': [0.3], 'C': [0.2]}, index=idx),
+        }
+        ranked = pd.DataFrame(True, index=idx, columns=list('ABC'))
+        s = model.three_factor(panel, ranked).iloc[0]
+        self.assertGreater(s['A'], s['B'])
+        self.assertGreater(s['B'], s['C'])
+
+    def test_rows_carry_rotation_fields_and_benchmark_is_the_origin(self):
+        rows, latest, _ = radar.analyze(self.entries())
+        by = {r['ticker']: r for r in rows}
+        self.assertEqual(by[radar.BENCHMARK]['rot_quadrant'], 'Benchmark')
+        others = [r for r in rows if r['eligible'] and r['ticker'] != radar.BENCHMARK]
+        self.assertTrue(others)
+        for r in others:
+            self.assertIn(r['rot_quadrant'], model.QUADRANTS)
+            self.assertEqual(len(r['rot_tail']), len(radar.ROT_TAIL))
+            self.assertAlmostEqual(r['rot_tail'][-1][0], round(r['rot_x'], 2))
+
     def test_premium_uses_close_on_nav_date(self):
         bars = [dict(date='2026-11-18', close=1.10), dict(date='2026-11-19', close=1.20)]
         self.assertAlmostEqual(radar.premium(bars, dict(date='2026-11-18', unit_nav=1.0)), 0.10)

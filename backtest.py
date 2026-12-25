@@ -56,6 +56,30 @@ CONFIGS = [
 ]
 
 
+def _rotation_filter(panel, prod, common):
+    """PROD score, but names outside Leading/Improving vs the benchmark rank below every name
+    inside: a filter, evaluated on the same sample (top 10 drawn from Leading/Improving first)."""
+    q = model.quadrant_panel(*model.rotation(panel))
+    return prod['score'].where(q.isin(['Leading', 'Improving']), prod['score'] - 1000)
+
+
+# Reference rows from other ETF momentum trackers (2026-12). Not production candidates
+# unless they pass verdict(); setups shown for them are PROD's.
+EXTRAS = (
+    ('PROD + 仅领先/改善', dict(filter='rotation vs 510300 in Leading/Improving'), _rotation_filter),
+    (
+        '三因子（收益+低波动）',
+        dict(score='40% r120 + 30% r60 + 30% low vol60 ranks'),
+        lambda panel, prod, common: model.three_factor(panel, common),
+    ),
+    (
+        '13612W 动量',
+        dict(score='(12*r1m + 4*r3m + 2*r6m + r12m) / 4'),
+        lambda panel, prod, common: model.m13612w(panel),
+    ),
+)
+
+
 # ---------------------------------------------------------------- data
 def fetch(years=5):
     """Batch endpoint first (10 codes per call); if the key lacks permission for it,
@@ -206,11 +230,17 @@ def evaluate(entries, asset_class=ASSET_CLASS, clusters=CLUSTERS, benchmark=rada
     common = panel['eligible'] & equity & (panel['adtv20'] >= EVAL_MIN_ADTV)
     regime = model.regime(panel, asset_class)['state']
     years = pd.Series(pd.to_datetime(close.index).year, index=close.index)
-    results = []
+    runs = []
     for cfg in CONFIGS:
         out = model.score_panel(panel, cfg, asset_class, clusters)
-        scores = out['score'].where(common)
-        res = dict(name=cfg.name, config={k: v for k, v in cfg.__dict__.items() if k != 'name'})
+        runs.append((cfg.name, {k: v for k, v in cfg.__dict__.items() if k != 'name'}, out['score'], out['setup']))
+    if EXTRAS:
+        prod = model.score_panel(panel, model.PROD, asset_class, clusters)
+        runs += [(name, desc, fn(panel, prod, common), prod['setup']) for name, desc, fn in EXTRAS]
+    results = []
+    for name, config, score, setup_panel in runs:
+        scores = score.where(common)
+        res = dict(name=name, config=config)
         for k in HORIZONS:
             ic = _rank_ic(scores, fwd[k])
             qs = _quintiles(scores, fwd[k])
@@ -233,7 +263,7 @@ def evaluate(entries, asset_class=ASSET_CLASS, clusters=CLUSTERS, benchmark=rada
                 top_excess_by_regime={s: float(v) for s, v in excess.groupby(regime).mean().dropna().items()},
             )
         # Do the labels separate future returns? Excess 20-day return vs the common set.
-        setup = out['setup'].where(common)
+        setup = setup_panel.where(common)
         f20 = fwd[20].where(common)
         ex = f20.sub(f20.mean(axis=1), axis=0)
         res['setups'] = {

@@ -1675,3 +1675,100 @@ h1 {
   width: 100%;
   height: 100%;
 }
+
+/* Rotation map (relative to 510300) */
+.map-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px 14px;
+}
+.map-toggle {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel-2);
+}
+.map-toggle button {
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.78rem;
+  padding: 4px 12px;
+}
+.map-toggle button.active {
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+.q-lead {
+  --q: var(--green);
+}
+.q-weak {
+  --q: var(--amber);
+}
+.q-lag {
+  --q: var(--red);
+}
+.q-imp {
+  --q: var(--blue);
+}
+.q-none {
+  --q: var(--faint);
+}
+.legend i.q-lead,
+.legend i.q-weak,
+.legend i.q-lag,
+.legend i.q-imp {
+  background: var(--q);
+}
+.quad-bg {
+  fill: var(--q);
+  fill-opacity: 0.05;
+}
+.quad-label {
+  fill: var(--q);
+  font-size: 11px;
+  font-weight: 650;
+}
+.rot-tail {
+  fill: none;
+  stroke: var(--q);
+  stroke-opacity: 0.55;
+  stroke-width: 1.4;
+}
+.rot-step {
+  fill: var(--q);
+  fill-opacity: 0.6;
+}
+.rot-dot {
+  fill: var(--q);
+  fill-opacity: 0.8;
+}
+.quad-chip {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  color: var(--q);
+  background: color-mix(in oklab, var(--q) 12%, transparent);
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.rotation-counts {
+  flex-basis: 100%;
+}
+@media (max-width: 720px) {
+  .scatter-panel .panel-head {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .map-tools {
+    justify-content: flex-start;
+  }
+}

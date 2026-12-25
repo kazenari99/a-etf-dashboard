@@ -9,8 +9,29 @@ import model
 class BacktestTests(unittest.TestCase):
     def run_synthetic(self, effect, seed):
         entries, asset, clusters = backtest.synthetic(n=30, days=600, effect=effect, seed=seed)
-        with patch.object(backtest, 'CONFIGS', [model.V1, model.V2]):
+        with patch.object(backtest, 'CONFIGS', [model.V1, model.V2]), patch.object(backtest, 'EXTRAS', ()):
             return backtest.evaluate(entries, asset, clusters)
+
+    def test_reference_rows_are_reported_after_the_configs(self):
+        entries, asset, clusters = backtest.synthetic(n=30, days=600, effect=1.0, seed=7)
+        with patch.object(backtest, 'CONFIGS', [model.V1]):
+            res = backtest.evaluate(entries, asset, clusters)
+        names = [c['name'] for c in res['configs']]
+        self.assertEqual(names, [model.V1.name, *(e[0] for e in backtest.EXTRAS)])
+        for c in res['configs']:
+            self.assertTrue(math.isfinite(c['h20']['ic_mean']), c['name'])
+        self.assertIn('三因子', backtest.report(res, 'test'))
+
+    def test_rotation_filter_ranks_outside_names_below_inside_names(self):
+        entries, asset, clusters = backtest.synthetic(n=30, days=600, effect=1.0, seed=7)
+        panel = model.build_panel(entries, backtest.radar.BENCHMARK)
+        prod = model.score_panel(panel, model.PROD, asset, clusters)
+        f = backtest._rotation_filter(panel, prod, panel['eligible']).iloc[-1]
+        q = model.quadrant_panel(*model.rotation(panel)).iloc[-1]
+        inside = f[q.isin(['Leading', 'Improving'])].dropna()
+        outside = f[~q.isin(['Leading', 'Improving'])].dropna()
+        self.assertTrue(len(inside) and len(outside))
+        self.assertGreater(inside.min(), outside.max())
 
     def test_detects_planted_momentum(self):
         res = self.run_synthetic(1.0, 7)

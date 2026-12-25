@@ -287,7 +287,7 @@ def etf_row(group, code, name, entry, panel, latest, scored):
     stop = min(ema20, g('low10')) - 0.5 * atr
     high20 = g('high20_prev')
     amounts = pd.to_numeric(pd.Series([b.get('turnover') for b in bars[-20:]]), errors='coerce')
-    prod, absolute, near = scored
+    prod, absolute, near, (rot_x, rot_y), mom = scored
     r.update(
         close=last,
         ema20=ema20,
@@ -311,12 +311,40 @@ def etf_row(group, code, name, entry, panel, latest, scored):
         score=_num(prod['score'].at[latest, code]),
         abs_momentum=bool(absolute.at[latest, code]),
         near_high250=_num(near.at[latest, code]),
+        m13612w=_num(mom.at[latest, code]),
     )
+    r.update(rotation_fields(code, rot_x, rot_y, latest))
     if r['asset_class'] != 'equity':
         # Not ranked against equities: label by absolute momentum instead.
         r['score'] = None
         r['setup'] = 'Absolute up' if r['abs_momentum'] else 'Absolute down'
     return r
+
+
+ROT_TAIL = (20, 15, 10, 5, 0)  # sessions back for the weekly trail on the rotation map
+
+
+def rotation_fields(code, rot_x, rot_y, latest):
+    """Relative trend/momentum vs the benchmark, its quadrant and a 4-week trail (oldest first)."""
+    if code == BENCHMARK:
+        return dict(rot_quadrant='Benchmark')
+    if code not in rot_x:
+        return {}
+    i = rot_x.index.get_loc(latest)
+    x, y = _num(rot_x[code].iat[i]), _num(rot_y[code].iat[i])
+    tail = []
+    for k in ROT_TAIL:
+        if i - k < 0:
+            continue
+        px, py = _num(rot_x[code].iat[i - k]), _num(rot_y[code].iat[i - k])
+        if px is not None and py is not None:
+            tail.append([round(px, 2), round(py, 2)])
+    return dict(
+        rot_x=x,
+        rot_y=y,
+        rot_quadrant=model.quadrant(x, y) if x is not None and y is not None else None,
+        rot_tail=tail if len(tail) == len(ROT_TAIL) else None,
+    )
 
 
 def analyze_full(entries, book=None):
@@ -330,7 +358,13 @@ def analyze_full(entries, book=None):
     scored = regime = None
     if panel is not None:
         prod = model.score_panel(panel, model.PROD, ASSET_CLASS, CLUSTERS)
-        scored = (prod, model.absolute_momentum(panel, cash=CASH_ETF[0]), strategy.near_high(panel))
+        scored = (
+            prod,
+            model.absolute_momentum(panel, cash=CASH_ETF[0]),
+            strategy.near_high(panel),
+            model.rotation(panel),
+            model.m13612w(panel),
+        )
         regime = market_regime(panel, latest)
     rows = [
         etf_row(group, code, name, entries.get(code, {}), panel, latest, scored)

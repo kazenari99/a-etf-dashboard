@@ -80,11 +80,14 @@
       <section class="dashboard-grid">
         <article class="panel scatter-panel">
           <div class="panel-head">
-            <div><p class="section-kicker">动量地图</p><h2>20日 × 60日动量象限</h2></div>
-            <div class="legend"><span><i class="cool"></i>120日弱</span><span><i class="hot"></i>120日强</span></div>
+            <div><p class="section-kicker" id="mapKicker">动量地图</p><h2 id="mapTitle">20日 × 60日动量象限</h2></div>
+            <div class="map-tools">
+              <div class="map-toggle" id="mapToggle" role="group" aria-label="图表视图" hidden><button type="button" data-map="return" aria-pressed="true" class="active">收益</button><button type="button" data-map="rotation" aria-pressed="false">轮动</button></div>
+              <div class="legend" id="mapLegend"><span><i class="cool"></i>120日弱</span><span><i class="hot"></i>120日强</span></div>
+            </div>
           </div>
           <div class="chart-wrap" id="scatterChart" role="img" aria-label="ETF 20日和60日收益散点图"></div>
-          <p class="chart-note">右上角代表短中期同步上涨；圆点越大，20日平均成交额越高。点击圆点查看交易参数。</p>
+          <p class="chart-note" id="mapNote">右上角代表短中期同步上涨；圆点越大，20日平均成交额越高。点击圆点查看交易参数。</p>
         </article>
       </section>
       <section class="sector-section panel">
