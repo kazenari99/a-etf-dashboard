@@ -160,7 +160,7 @@ python -m http.server 8766 --bind 127.0.0.1
 
 ## 外观与图标
 
-青瓷底色、玉绿刻度，玉皮的赭色只用来标周度清单里的内容和当前选中的控件；涨绿跌红。英文和数字用 Alegreya Sans（SIL Open Font License 1.1），裁剪成页面用到的字符后以 base64 存在 `fonts/alegreya-sans.css`，发布时由 `radar.publish()` 内嵌进页面，许可见 `fonts/alegreya-sans-OFL.txt`；中文用系统字体。
+暖米色纸底、近黑墨字、淡玉色刻度尺；陶土橙只用来标周度清单里的内容和当前选中或指向的内容。涨绿跌红，红色偏冷，避免和陶土橙混淆。英文和数字用 Alegreya Sans（SIL Open Font License 1.1），裁剪成页面用到的字符后以 base64 存在 `fonts/alegreya-sans.css`，发布时由 `radar.publish()` 内嵌进页面，许可见 `fonts/alegreya-sans-OFL.txt`；中文用系统字体。
 
 网站图标和页面左上角的品牌标记是草书“涨”字，字形取自开源字体志莽行（Zhi Mang Xing，Copyright The Zhi Mang Xing Project Authors，SIL Open Font License 1.1），已转成矢量路径内嵌在 `dashboard.html` 里，不加载字体文件。
 

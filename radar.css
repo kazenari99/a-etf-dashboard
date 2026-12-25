@@ -1,35 +1,39 @@
-/* JADE PULSE. Celadon ground, one jade ruler as the centrepiece, and russet (the rind colour carvers
-   leave on jade) only for what is on the weekly list. Up is green and down is red, as labelled. */
+/* JADE PULSE. Warm ivory paper and near-black ink, one pale jade ruler as the centrepiece, and clay only
+   for what is on the weekly list or selected. Up is green and down is red, as labelled; the red is a
+   cool crimson so it never reads as clay. */
 :root {
   color-scheme: light;
-  --bg: #d8e5dd;
-  --panel: #f7faf8;
-  --panel-2: #e8f0eb;
-  --panel-hover: #edf5f0;
-  --track: #bfd4c9;
-  --line: #bed0c6;
-  --line-soft: #dce7e0;
-  --line-strong: #6f8d7f;
-  --text: #11302a;
-  --text-2: #29473f;
-  --muted: #48635a;
-  --faint: #678176;
-  --jade: #2a7a5e;
-  --jade-deep: #17493b;
-  --engrave: #d6eee2;
-  --skin: #9a4b1a;
-  --skin-soft: #f4e2d2;
-  --on-dark: #f7faf8;
-  --green: #0f7146;
-  --green-soft: #d9eee0;
-  --red: #b0342e;
-  --red-soft: #f6e0dc;
-  --amber: #7d5607;
-  --amber-soft: #f6eac8;
-  --blue: #2a5f93;
-  --blue-soft: #dbe7f3;
-  --shadow: rgba(17, 48, 42, 0.2);
-  --backdrop: rgba(17, 48, 42, 0.42);
+  --bg: #f0eee6;
+  --panel: #faf9f5;
+  --panel-2: #f5f3ec;
+  --panel-hover: #f3f0e7;
+  --track: #ddd8ca;
+  --line: #d6d2c4;
+  --line-soft: #e6e3d8;
+  --line-strong: #87867f;
+  --text: #141413;
+  --text-2: #3d3d3a;
+  --muted: #5e5d59;
+  --faint: #6e6d67;
+  --jade: #bcd1ca;
+  --jade-deep: #47695d;
+  --engrave: #25403a;
+  --jade-mark: #6b9184;
+  --clay: #c6613f;
+  --clay-text: #a84a2a;
+  --ink: #141413;
+  --clay-soft: #f6e3da;
+  --on-dark: #faf9f5;
+  --green: #3d6b2f;
+  --green-soft: #e2ead6;
+  --red: #b0243c;
+  --red-soft: #f5ddd9;
+  --amber: #7d5a10;
+  --amber-soft: #f5e8c6;
+  --blue: #34669a;
+  --blue-soft: #dbe6f1;
+  --shadow: rgba(20, 20, 19, 0.16);
+  --backdrop: rgba(20, 20, 19, 0.4);
   --radius: 12px;
   --sans: 'Alegreya Sans', 'PingFang SC', 'HarmonyOS Sans SC', 'MiSans', 'Noto Sans CJK SC', 'Microsoft YaHei',
     system-ui, sans-serif;
@@ -39,66 +43,72 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     color-scheme: dark;
-    --bg: #11271f;
-    --panel: #1a352b;
-    --panel-2: #224135;
-    --panel-hover: #234437;
-    --track: #2a4a3f;
-    --line: #2c4a40;
-    --line-soft: #203c33;
-    --line-strong: #668b7c;
-    --text: #e6f2ec;
-    --text-2: #c7dcd2;
-    --muted: #9bb7ab;
-    --faint: #7f9c90;
-    --jade: #7dbf9f;
-    --jade-deep: #9ed6ba;
-    --engrave: #143a2d;
-    --skin: #f0a870;
-    --skin-soft: #43301f;
-    --on-dark: #11271f;
-    --green: #72d3a3;
-    --green-soft: #1a4233;
-    --red: #ff9a8e;
-    --red-soft: #452a28;
-    --amber: #ebc56a;
-    --amber-soft: #3f3820;
-    --blue: #93bfec;
-    --blue-soft: #21394c;
-    --shadow: rgba(0, 0, 0, 0.5);
-    --backdrop: rgba(3, 10, 8, 0.6);
+    --bg: #262624;
+    --panel: #30302e;
+    --panel-2: #3a3937;
+    --panel-hover: #393836;
+    --track: #4a4945;
+    --line: #4a4945;
+    --line-soft: #3d3c39;
+    --line-strong: #87867f;
+    --text: #faf9f5;
+    --text-2: #dedcd1;
+    --muted: #b5b3a9;
+    --faint: #a19f96;
+    --jade: #8fb5a8;
+    --jade-deep: #a9c9be;
+    --engrave: #1c2f2a;
+    --jade-mark: #8fb5a8;
+    --clay: #d97757;
+    --clay-text: #eb9f84;
+    --ink: #faf9f5;
+    --clay-soft: #4a342b;
+    --on-dark: #141413;
+    --green: #a9c78a;
+    --green-soft: #3a4531;
+    --red: #f497a3;
+    --red-soft: #4b3130;
+    --amber: #e3bd6a;
+    --amber-soft: #463d28;
+    --blue: #94bce4;
+    --blue-soft: #2f4052;
+    --shadow: rgba(0, 0, 0, 0.45);
+    --backdrop: rgba(0, 0, 0, 0.55);
   }
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #11271f;
-  --panel: #1a352b;
-  --panel-2: #224135;
-  --panel-hover: #234437;
-  --track: #2a4a3f;
-  --line: #2c4a40;
-  --line-soft: #203c33;
-  --line-strong: #668b7c;
-  --text: #e6f2ec;
-  --text-2: #c7dcd2;
-  --muted: #9bb7ab;
-  --faint: #7f9c90;
-  --jade: #7dbf9f;
-  --jade-deep: #9ed6ba;
-  --engrave: #143a2d;
-  --skin: #f0a870;
-  --skin-soft: #43301f;
-  --on-dark: #11271f;
-  --green: #72d3a3;
-  --green-soft: #1a4233;
-  --red: #ff9a8e;
-  --red-soft: #452a28;
-  --amber: #ebc56a;
-  --amber-soft: #3f3820;
-  --blue: #93bfec;
-  --blue-soft: #21394c;
-  --shadow: rgba(0, 0, 0, 0.5);
-  --backdrop: rgba(3, 10, 8, 0.6);
+  --bg: #262624;
+  --panel: #30302e;
+  --panel-2: #3a3937;
+  --panel-hover: #393836;
+  --track: #4a4945;
+  --line: #4a4945;
+  --line-soft: #3d3c39;
+  --line-strong: #87867f;
+  --text: #faf9f5;
+  --text-2: #dedcd1;
+  --muted: #b5b3a9;
+  --faint: #a19f96;
+  --jade: #8fb5a8;
+  --jade-deep: #a9c9be;
+  --engrave: #1c2f2a;
+  --jade-mark: #8fb5a8;
+  --clay: #d97757;
+  --clay-text: #eb9f84;
+  --ink: #faf9f5;
+  --clay-soft: #4a342b;
+  --on-dark: #141413;
+  --green: #a9c78a;
+  --green-soft: #3a4531;
+  --red: #f497a3;
+  --red-soft: #4b3130;
+  --amber: #e3bd6a;
+  --amber-soft: #463d28;
+  --blue: #94bce4;
+  --blue-soft: #2f4052;
+  --shadow: rgba(0, 0, 0, 0.45);
+  --backdrop: rgba(0, 0, 0, 0.55);
 }
 
 * {
@@ -149,7 +159,7 @@ small {
   font-size: 0.87rem;
 }
 :focus-visible {
-  outline: 2px solid var(--skin);
+  outline: 2px solid var(--clay-text);
   outline-offset: 2px;
 }
 .positive {
@@ -328,7 +338,7 @@ h1 {
   font-weight: 700;
 }
 .ruler-dot {
-  fill: var(--jade);
+  fill: var(--jade-mark);
   fill-opacity: 0.4;
 }
 .ruler-dot.named {
@@ -336,7 +346,7 @@ h1 {
   fill-opacity: 1;
 }
 .ruler-pin {
-  fill: var(--skin);
+  fill: var(--clay);
   stroke: var(--bg);
   stroke-width: 2.5;
 }
@@ -345,7 +355,7 @@ h1 {
   stroke-width: 1;
 }
 .pole.pick {
-  stroke: var(--skin);
+  stroke: var(--clay);
   stroke-width: 1.6;
 }
 .pole.cut {
@@ -360,7 +370,7 @@ h1 {
   cursor: pointer;
 }
 .flag.pick {
-  fill: var(--skin);
+  fill: var(--clay-text);
   font-size: 15.5px;
 }
 .flag.cut {
@@ -425,7 +435,7 @@ h1 {
 .pick-rank {
   grid-column: 1;
   grid-row: 1;
-  color: var(--skin);
+  color: var(--clay-text);
   font-size: 1.2rem;
   font-weight: 700;
   line-height: 1.45;
@@ -435,13 +445,13 @@ h1 {
   font-size: 1.13rem;
 }
 .pick-card:hover b {
-  color: var(--skin);
+  color: var(--clay-text);
 }
 .pick-card small {
   color: var(--muted);
 }
 .pick-card em {
-  color: var(--skin);
+  color: var(--clay-text);
   font-style: normal;
   font-weight: 700;
 }
@@ -506,7 +516,7 @@ h1 {
   vector-effect: non-scaling-stroke;
 }
 .track-chart .strat {
-  stroke: var(--skin);
+  stroke: var(--clay);
   stroke-width: 2.6;
 }
 .track-chart .bench {
@@ -529,7 +539,7 @@ h1 {
   font-size: 0.87rem;
 }
 .track-legend .strat {
-  color: var(--skin);
+  color: var(--clay-text);
   font-weight: 700;
 }
 .track-legend .bench {
@@ -605,7 +615,7 @@ summary {
   display: block;
   height: 100%;
   border-radius: 3px;
-  background: var(--jade);
+  background: var(--jade-mark);
 }
 .regime-state {
   display: grid;
@@ -709,7 +719,7 @@ button.index-card:hover {
   display: block;
   height: 100%;
   border-radius: 5px;
-  background: var(--jade);
+  background: var(--jade-mark);
 }
 .index-near {
   font-weight: 700;
@@ -800,8 +810,8 @@ button.index-card:hover {
   opacity: 1;
 }
 :is(.search-box, .select-wrap):focus-within {
-  border-color: var(--skin);
-  box-shadow: 0 0 0 1px var(--skin);
+  border-color: var(--clay-text);
+  box-shadow: 0 0 0 1px var(--clay-text);
 }
 .select-wrap {
   font-size: 0.93rem;
@@ -845,10 +855,10 @@ button.index-card:hover {
   padding: 0 14px;
 }
 :is(.segmented, .map-toggle) button:hover {
-  color: var(--skin);
+  color: var(--clay-text);
 }
 :is(.segmented, .map-toggle) button.active {
-  background: var(--jade-deep);
+  background: var(--ink);
   color: var(--on-dark);
   font-weight: 700;
 }
@@ -872,10 +882,10 @@ button.index-card:hover {
   text-underline-offset: 4px;
 }
 .filter-tools button:hover {
-  color: var(--skin);
+  color: var(--clay-text);
 }
 .filter-tools button[aria-pressed='true'] {
-  color: var(--skin);
+  color: var(--clay-text);
   font-weight: 700;
 }
 
@@ -933,7 +943,7 @@ td {
 }
 th[aria-sort='ascending'],
 th[aria-sort='descending'] {
-  color: var(--skin);
+  color: var(--clay-text);
 }
 th[aria-sort='ascending'] .sort-btn::after {
   content: ' ↑';
@@ -960,7 +970,7 @@ tbody tr:hover {
   line-height: 1;
 }
 .favorite[aria-pressed='true'] {
-  color: var(--skin);
+  color: var(--clay-text);
 }
 .ticker-link {
   padding: 0;
@@ -985,8 +995,8 @@ tbody tr:hover {
   margin-left: 7px;
   padding: 1px 7px;
   border-radius: 9px;
-  background: var(--skin-soft);
-  color: var(--skin);
+  background: var(--clay-soft);
+  color: var(--clay-text);
   font-size: 0.8rem;
 }
 .group-label,
@@ -1173,8 +1183,8 @@ button.heat-row:hover {
   width: fit-content;
   padding: 2px 11px 2px 3px;
   border-radius: 13px;
-  background: var(--skin-soft);
-  color: var(--skin);
+  background: var(--clay-soft);
+  color: var(--clay-text);
   font-weight: 700;
   white-space: nowrap;
 }
@@ -1182,7 +1192,7 @@ button.heat-row:hover {
   margin-right: 7px;
   padding: 1px 8px;
   border-radius: 10px;
-  background: var(--skin);
+  background: var(--clay-text);
   color: var(--on-dark);
   font-size: 0.87rem;
   font-style: normal;
@@ -1209,8 +1219,8 @@ button.heat-row:hover {
   background: none;
 }
 .heat-toggle:hover {
-  border-color: var(--skin);
-  color: var(--skin);
+  border-color: var(--clay-text);
+  color: var(--clay-text);
 }
 
 /* Method and run log */
