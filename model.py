@@ -270,3 +270,53 @@ def regime(panel, asset_class, cash_rate=CASH_RATE, market=None, cash=None):
 def absolute_momentum(panel, cash_rate=CASH_RATE, cash=None):
     hurdle = cash_hurdle(panel, cash, cash_rate)
     return panel['r120'].gt(hurdle, axis=0) & (panel['close'] > panel['sma120'])
+
+
+# ---------------------------------------------------------------- rotation and reference scores
+ROT_BASE = 50  # sessions in the relative-strength baseline
+ROT_STEP = 10  # sessions over which the relative trend's change is measured
+QUADRANTS = ('Leading', 'Weakening', 'Lagging', 'Improving')
+
+
+def rotation(panel):
+    """Relative trend and its change against the benchmark, as two panels.
+
+    x = 100 * (ratio / SMA50(ratio) - 1) with ratio = close / benchmark close: how far the
+    ETF's strength relative to the benchmark sits above (+) or below (-) its own 50-session
+    mean. y = x - x 10 sessions earlier: whether that relative trend is strengthening.
+    Our own construction; not the proprietary JdK RS-Ratio/RS-Momentum.
+    """
+    close = panel['close']
+    bench = panel['benchmark']
+    ratio = close.div(close[bench], axis=0)
+    x = 100 * (ratio / ratio.rolling(ROT_BASE).mean() - 1)
+    return x, x - x.shift(ROT_STEP)
+
+
+def quadrant(x, y):
+    if not (np.isfinite(x) and np.isfinite(y)):
+        return None
+    if x >= 0:
+        return 'Leading' if y >= 0 else 'Weakening'
+    return 'Improving' if y >= 0 else 'Lagging'
+
+
+def quadrant_panel(x, y):
+    q = np.where(x >= 0, np.where(y >= 0, 'Leading', 'Weakening'), np.where(y >= 0, 'Improving', 'Lagging'))
+    return pd.DataFrame(q, index=x.index, columns=x.columns).where(x.notna() & y.notna())
+
+
+def m13612w(panel):
+    """Keller's 13612W momentum: (12*r1m + 4*r3m + 2*r6m + r12m) / 4, months of 21 sessions."""
+    close = panel['close']
+    r = {m: close / close.shift(21 * m) - 1 for m in (1, 3, 6, 12)}
+    return (12 * r[1] + 4 * r[3] + 2 * r[6] + r[12]) / 4
+
+
+def three_factor(panel, ranked):
+    """ETFreplay-style blend: 40% 120-day return, 30% 60-day return, 30% low 60-day volatility."""
+
+    def rank(v):
+        return v.where(ranked).rank(axis=1, pct=True)
+
+    return 100 * (0.4 * rank(panel['r120']) + 0.3 * rank(panel['r60']) + 0.3 * rank(-panel['vol60']))

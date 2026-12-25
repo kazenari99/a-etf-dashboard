@@ -81,7 +81,7 @@ class UniverseTests(unittest.TestCase):
         self.assertEqual(groups['511010'], '债券')
         self.assertEqual(groups['510880'], '红利策略')
         self.assertEqual(groups['159611'], '公用事业')
-        self.assertEqual(groups['512580'], '新能源')
+        self.assertEqual(groups['512580'], '新能源·机械')
         self.assertEqual(ASSET_CLASS['511380'], 'convertible')
         self.assertEqual(ASSET_CLASS[CASH_ETF[0]], 'cash')
 
@@ -89,6 +89,11 @@ class UniverseTests(unittest.TestCase):
         self.assertEqual(MARKET['513100'], '海外')
         self.assertEqual(MARKET['513120'], '港股')
         self.assertEqual(MARKET['510300'], '境内')
+        self.assertEqual(MARKET['513910'], '港股')  # every 港股* group is Hong Kong exposure
+        self.assertEqual(
+            {c for c, m in MARKET.items() if m == '港股'}, {'513130', '513330', '159605', '513060', '513120', '513910'}
+        )
+        self.assertEqual({c for c, m in MARKET.items() if m == '海外'}, {'513100', '513500', '159866', '513310'})
         self.assertEqual(set(CROSS_BORDER), {c for c, m in MARKET.items() if m != '境内'})
 
     def test_display_names_unique(self):

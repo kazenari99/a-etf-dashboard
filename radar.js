@@ -9,7 +9,12 @@ const state = {
   query: '',
   watchOnly: false,
   favorites: [],
+  mapView: 'return',
 };
+// Rotation vs 510300: quadrant labels, CSS classes and the order used for sorting.
+const quadNames = { Leading: '领先', Weakening: '转弱', Lagging: '落后', Improving: '改善', Benchmark: '基准' };
+const quadClass = { Leading: 'q-lead', Weakening: 'q-weak', Lagging: 'q-lag', Improving: 'q-imp', Benchmark: 'q-none' };
+const quadChip = q => (q ? `<span class="quad-chip ${quadClass[q]}">${quadNames[q]}</span>` : '');
 const $ = s => document.querySelector(s);
 const svgNS = 'http://www.w3.org/2000/svg';
 const setupNames = {
@@ -121,7 +126,166 @@ function applyFilters() {
   $('#watchOnly').setAttribute('aria-pressed', String(state.watchOnly));
 }
 
+const hasRotation = () => payload.rows.some(x => Array.isArray(x.rot_tail));
 function renderScatter() {
+  const rotation = state.mapView === 'rotation' && hasRotation();
+  document.querySelectorAll('#mapToggle button').forEach(b => {
+    const on = b.dataset.map === (rotation ? 'rotation' : 'return');
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', String(on));
+  });
+  $('#mapKicker').textContent = rotation ? '轮动图' : '动量地图';
+  $('#mapTitle').textContent = rotation ? '相对沪深300轮动图' : '20日 × 60日动量象限';
+  $('#mapLegend').innerHTML = rotation
+    ? ['Leading', 'Improving', 'Weakening', 'Lagging']
+        .map(q => `<span><i class="${quadClass[q]}"></i>${quadNames[q]}</span>`)
+        .join('')
+    : '<span><i class="cool"></i>120日弱</span><span><i class="hot"></i>120日强</span>';
+  $('#mapNote').textContent = rotation
+    ? '横轴：相对沪深300的强弱比值高于（右）或低于（左）其50日均值；纵轴：这个位置10日内在变强（上）还是变弱（下）。尾迹为过去4周每周一个点。常见顺时针轮动：改善→领先→转弱→落后。只看相对强弱，不代表绝对涨跌。'
+    : '右上角代表短中期同步上涨；圆点越大，20日平均成交额越高。点击圆点查看交易参数。';
+  $('#scatterChart').setAttribute('aria-label', rotation ? 'ETF 相对沪深300轮动散点图' : 'ETF 20日和60日收益散点图');
+  return rotation ? renderRotation() : renderReturnMap();
+}
+const svgEl = (tag, attrs = {}, text) => {
+  const el = document.createElementNS(svgNS, tag);
+  Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v));
+  if (text !== undefined) el.textContent = text;
+  return el;
+};
+function bindDot(dot, x) {
+  dot.setAttribute('tabindex', '0');
+  dot.setAttribute('role', 'button');
+  dot.setAttribute('aria-label', `${x.ticker} ${etfName(x.ticker)} 评分 ${scoreText(x.score)}`);
+  dot.addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      openDrawer(x);
+    }
+  });
+  dot.addEventListener('click', () => openDrawer(x));
+  dot.addEventListener('mouseenter', e => showTip(e, x));
+  dot.addEventListener('mousemove', moveTip);
+  dot.addEventListener('mouseleave', hideTip);
+}
+// Relative trend (x) vs its 10-session change (y) against 510300; symmetric axes keep the
+// origin (the benchmark) centred so quadrant areas are comparable.
+function renderRotation() {
+  const host = $('#scatterChart');
+  host.innerHTML = '';
+  const data = state.filtered.filter(x => x.eligible && finite(x.rot_x) && finite(x.rot_y));
+  const W = Math.max(320, host.clientWidth || 700),
+    H = 340,
+    m = { l: 48, r: 22, t: 18, b: 42 };
+  const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}` });
+  host.append(svg);
+  if (!data.length) {
+    svg.append(
+      svgEl('text', { x: '50%', y: '50%', 'text-anchor': 'middle', style: 'fill: var(--faint)' }, '没有符合条件的 ETF'),
+    );
+    return;
+  }
+  const labels = new Set(
+    [...data]
+      .filter(x => finite(x.score))
+      .sort((a, b) => b.score - a.score)
+      .slice(0, W < 500 ? 6 : 12)
+      .map(x => x.ticker),
+  );
+  const pts = data.flatMap(x => (labels.has(x.ticker) && x.rot_tail ? x.rot_tail : [[x.rot_x, x.rot_y]]));
+  const xr = Math.max(2, ...pts.map(p => Math.abs(p[0]))) * 1.08,
+    yr = Math.max(1, ...pts.map(p => Math.abs(p[1]))) * 1.08;
+  const xp = v => m.l + ((v + xr) / (2 * xr)) * (W - m.l - m.r),
+    yp = v => H - m.b - ((v + yr) / (2 * yr)) * (H - m.t - m.b);
+  [
+    ['Improving', -xr, 0, yr],
+    ['Leading', 0, xr, yr],
+    ['Lagging', -xr, 0, -yr],
+    ['Weakening', 0, xr, -yr],
+  ].forEach(([q, x0, x1, y]) => {
+    const top = Math.min(yp(0), yp(y)),
+      h = Math.abs(yp(0) - yp(y));
+    svg.append(
+      svgEl('rect', { x: xp(x0), y: top, width: xp(x1) - xp(x0), height: h, class: `quad-bg ${quadClass[q]}` }),
+    );
+    const right = x1 > 0;
+    svg.append(
+      svgEl(
+        'text',
+        {
+          x: right ? xp(x1) - 8 : xp(x0) + 8,
+          y: y > 0 ? top + 15 : top + h - 8,
+          'text-anchor': right ? 'end' : 'start',
+          class: `quad-label ${quadClass[q]}`,
+        },
+        quadNames[q],
+      ),
+    );
+  });
+  for (let i = 0; i <= 4; i++) {
+    const xv = -xr + (xr * i) / 2,
+      yv = -yr + (yr * i) / 2;
+    svg.append(
+      svgEl('line', { x1: xp(xv), x2: xp(xv), y1: m.t, y2: H - m.b, class: i === 2 ? 'zero-line' : 'grid-line' }),
+    );
+    svg.append(
+      svgEl('line', { x1: m.l, x2: W - m.r, y1: yp(yv), y2: yp(yv), class: i === 2 ? 'zero-line' : 'grid-line' }),
+    );
+    svg.append(
+      svgEl(
+        'text',
+        { x: xp(xv), y: H - 16, 'text-anchor': 'middle', class: 'axis-label' },
+        `${xv > 0 ? '+' : ''}${xv.toFixed(1)}%`,
+      ),
+    );
+    svg.append(
+      svgEl(
+        'text',
+        { x: m.l - 9, y: yp(yv) + 4, 'text-anchor': 'end', class: 'axis-label' },
+        `${yv > 0 ? '+' : ''}${yv.toFixed(1)}`,
+      ),
+    );
+  }
+  svg.append(
+    svgEl(
+      'text',
+      { x: (m.l + W - m.r) / 2, y: H - 1, 'text-anchor': 'middle', class: 'axis-label' },
+      '相对趋势（较50日均值）→',
+    ),
+  );
+  data
+    .filter(x => labels.has(x.ticker) && x.rot_tail)
+    .forEach(x => {
+      const cl = quadClass[x.rot_quadrant] || 'q-none';
+      svg.append(
+        svgEl('polyline', {
+          points: x.rot_tail.map(([a, b]) => `${xp(a)},${yp(b)}`).join(' '),
+          class: `rot-tail ${cl}`,
+        }),
+      );
+      x.rot_tail
+        .slice(0, -1)
+        .forEach(([a, b]) => svg.append(svgEl('circle', { cx: xp(a), cy: yp(b), r: 1.8, class: `rot-step ${cl}` })));
+    });
+  const placed = [];
+  [...data]
+    .sort((a, b) => (a.adtv20 || 0) - (b.adtv20 || 0))
+    .forEach(x => {
+      const r =
+        (W < 500 ? 0.75 : 1) * (4 + Math.max(0, Math.min(6, Math.log10(Math.max(x.adtv20 || 1e6, 1e6) / 1e6) * 1.2)));
+      const dot = svgEl('circle', {
+        cx: xp(x.rot_x),
+        cy: yp(x.rot_y),
+        r,
+        class: `dot rot-dot ${quadClass[x.rot_quadrant] || 'q-none'}`,
+      });
+      bindDot(dot, x);
+      svg.append(dot);
+      if (labels.has(x.ticker)) placed.push({ x, cx: xp(x.rot_x), cy: yp(x.rot_y), r });
+    });
+  placeLabels(svg, placed, W, H, m);
+}
+function renderReturnMap() {
   const host = $('#scatterChart');
   host.innerHTML = '';
   const data = state.filtered.filter(x => x.eligible);
@@ -211,19 +375,7 @@ function renderScatter() {
     dot.style.fill = `color-mix(in oklab, var(--green) ${Math.round(t * 100)}%, var(--red))`;
     dot.setAttribute('fill-opacity', '.78');
     dot.setAttribute('class', 'dot');
-    dot.setAttribute('tabindex', '0');
-    dot.setAttribute('role', 'button');
-    dot.setAttribute('aria-label', `${x.ticker} ${etfName(x.ticker)} 评分 ${scoreText(x.score)}`);
-    dot.addEventListener('keydown', e => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        openDrawer(x);
-      }
-    });
-    dot.addEventListener('click', () => openDrawer(x));
-    dot.addEventListener('mouseenter', e => showTip(e, x));
-    dot.addEventListener('mousemove', moveTip);
-    dot.addEventListener('mouseleave', hideTip);
+    bindDot(dot, x);
     svg.append(dot);
     if (labels.has(x.ticker)) placed.push({ x, cx: xp(x.r60 * 100), cy: yp(x.r20 * 100), r });
   });
@@ -328,6 +480,14 @@ function openDrawer(x) {
     ['60日相对沪深300', pct(x.rs60), cls(x.rs60)],
     ['ATR / 价格', `${finite(x.atr_pct) ? (x.atr_pct * 100).toFixed(2) : '—'}%`, ''],
     ['距120日高点', pct(x.from_high120), cls(x.from_high120)],
+    ...(x.rot_quadrant && x.rot_quadrant !== 'Benchmark'
+      ? [
+          ['相对沪深300轮动', quadChip(x.rot_quadrant), ''],
+          ['相对趋势', finite(x.rot_x) ? `${x.rot_x >= 0 ? '+' : ''}${x.rot_x.toFixed(2)}%` : '—', cls(x.rot_x)],
+          ['相对动量（10日）', finite(x.rot_y) ? `${x.rot_y >= 0 ? '+' : ''}${x.rot_y.toFixed(2)}` : '—', cls(x.rot_y)],
+        ]
+      : []),
+    ...(finite(x.m13612w) ? [['13612W动量（年化）', pct(x.m13612w), cls(x.m13612w)]] : []),
   ].map(v => `<div class="detail-stat"><span>${v[0]}</span><b class="${v[2]}">${v[1]}</b></div>`);
   const zone = `<b>${price(x.pullback_low)}–${price(x.pullback_high)}</b>`;
   const steps = [
@@ -362,7 +522,8 @@ function closeDrawer() {
 }
 function showTip(e, x) {
   $('#tooltip').innerHTML =
-    `<b>${x.ticker}</b> · 评分 ${scoreText(x.score)}<br>20D ${pct(x.r20)} · 60D ${pct(x.r60)} · 120D ${pct(x.r120)}`;
+    `<b>${x.ticker}</b> · 评分 ${scoreText(x.score)}<br>20D ${pct(x.r20)} · 60D ${pct(x.r60)} · 120D ${pct(x.r120)}` +
+    (x.rot_quadrant && x.rot_quadrant !== 'Benchmark' ? `<br>相对沪深300：${quadNames[x.rot_quadrant]}` : '');
   $('#tooltip').style.display = 'block';
   moveTip(e);
 }
@@ -409,6 +570,15 @@ function bind() {
       applyFilters();
     }),
   );
+  document.querySelectorAll('#mapToggle button').forEach(b =>
+    b.addEventListener('click', () => {
+      state.mapView = b.dataset.map;
+      try {
+        localStorage.setItem('jade-map-view', state.mapView);
+      } catch {}
+      renderScatter();
+    }),
+  );
   $('#drawerClose').addEventListener('click', closeDrawer);
   $('#drawerBackdrop').addEventListener('click', closeDrawer);
   addEventListener('keydown', e => {
@@ -438,6 +608,9 @@ function renderSectors() {
         score: avg('score'),
         returns: [20, 60, 120].map(n => avg(`r${n}`)),
         aligned: d.filter(r => r.trend_aligned).length,
+        rising: d.filter(r => r.rot_quadrant === 'Leading' || r.rot_quadrant === 'Improving').length,
+        rotated: d.some(r => r.rot_quadrant),
+        best: d.length > 1 ? d.filter(r => finite(r.score)).sort((a, b) => b.score - a.score)[0] : null,
       };
     })
     .sort((a, b) => (b.score ?? -Infinity) - (a.score ?? -Infinity));
@@ -454,7 +627,7 @@ function renderSectors() {
     shown
       .map(
         g =>
-          `<button type="button" class="heat-row" data-group="${escapeHTML(g.group)}"><span><b>${escapeHTML(g.group)}</b><small>评分 ${scoreText(g.score)} · ${g.count}/${g.total} 有效</small></span>${g.returns.map(v => `<span class="heat-cell ${cls(v)}">${pct(v)}</span>`).join('')}<span>${g.aligned}/${g.count}<small>${g.count ? Math.round((g.aligned / g.count) * 100) : 0}% 多头</small></span></button>`,
+          `<button type="button" class="heat-row${g.best ? ' has-best' : ''}" data-group="${escapeHTML(g.group)}"><span><b>${escapeHTML(g.group)}</b><small>评分 ${scoreText(g.score)} · ${g.count}/${g.total} 有效${g.rotated ? ` · 领先+改善 ${g.rising}` : ''}</small></span>${g.best ? `<span class="best-chip"><i>最强</i>${escapeHTML(shortName(g.best.ticker))} ${scoreText(g.best.score)}</span>` : ''}${g.returns.map(v => `<span class="heat-cell ${cls(v)}">${pct(v)}</span>`).join('')}<span>${g.aligned}/${g.count}<small>${g.count ? Math.round((g.aligned / g.count) * 100) : 0}% 多头</small></span></button>`,
       )
       .join('') +
     toggle;
@@ -656,6 +829,10 @@ function init() {
       th.innerHTML = `<button type="button" class="sort-btn">${th.innerHTML}</button>`;
     });
     restorePreferences();
+    try {
+      if (localStorage.getItem('jade-map-view') === 'rotation') state.mapView = 'rotation';
+    } catch {}
+    $('#mapToggle').hidden = !hasRotation();
     renderStaleness();
     renderWeekly();
     renderKPIs();
@@ -709,6 +886,12 @@ function exposureDetail(x) {
     ? `<div class="shadow-panel"><h3>暴露与资产类别</h3>${lines.map(l => `<p>${l}</p>`).join('')}</div>`
     : '';
 }
+function rotationCounts() {
+  const q = payload.rows.filter(x => x.eligible && x.rot_quadrant && x.rot_quadrant !== 'Benchmark');
+  if (!q.length) return '';
+  const n = k => q.filter(x => x.rot_quadrant === k).length;
+  return `<small class="rotation-counts">相对沪深300（${q.length}只）：${['Leading', 'Improving', 'Weakening', 'Lagging'].map(k => `${quadChip(k)} ${n(k)}`).join(' · ')}</small>`;
+}
 function renderRegimeState() {
   const r = payload.regime;
   if (!r) return;
@@ -719,7 +902,7 @@ function renderRegimeState() {
   };
   const [label, klass] = map[r.state] || ['—', ''];
   $('#regimeState').innerHTML =
-    `<span class="regime-chip ${r.state}">双动量状态 · ${label}</span><small>沪深300 120日 ${pct(r.bench_r120)} vs 现金 ${pct(r.hurdle)}（${escapeHTML(r.hurdle_source || '')}）· A股权益60日上涨占比 ${finite(r.breadth60) ? Math.round(r.breadth60 * 100) + '%' : '—'}</small><small class="regime-caveat">仅作背景：2022–2026回测中，按大盘趋势进出（如跌破200日线换国债）跑输一直持有沪深300，因此不作为买卖信号。</small>`;
+    `<span class="regime-chip ${r.state}">双动量状态 · ${label}</span><small>沪深300 120日 ${pct(r.bench_r120)} vs 现金 ${pct(r.hurdle)}（${escapeHTML(r.hurdle_source || '')}）· A股权益60日上涨占比 ${finite(r.breadth60) ? Math.round(r.breadth60 * 100) + '%' : '—'}</small>${rotationCounts()}<small class="regime-caveat">仅作背景：2022–2026回测中，按大盘趋势进出（如跌破200日线换国债）跑输一直持有沪深300，因此不作为买卖信号。</small>`;
   renderIndexStrip();
 }
 function trapFocus(e) {
