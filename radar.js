@@ -627,7 +627,7 @@ function renderSectors() {
     shown
       .map(
         g =>
-          `<button type="button" class="heat-row" data-group="${escapeHTML(g.group)}"><span><b>${escapeHTML(g.group)}</b><small>评分 ${scoreText(g.score)} · ${g.count}/${g.total} 有效${g.rotated ? ` · 领先+改善 ${g.rising}` : ''}</small>${g.best ? `<small>最强 ${escapeHTML(shortName(g.best.ticker))} ${scoreText(g.best.score)}</small>` : ''}</span>${g.returns.map(v => `<span class="heat-cell ${cls(v)}">${pct(v)}</span>`).join('')}<span>${g.aligned}/${g.count}<small>${g.count ? Math.round((g.aligned / g.count) * 100) : 0}% 多头</small></span></button>`,
+          `<button type="button" class="heat-row${g.best ? ' has-best' : ''}" data-group="${escapeHTML(g.group)}"><span><b>${escapeHTML(g.group)}</b><small>评分 ${scoreText(g.score)} · ${g.count}/${g.total} 有效${g.rotated ? ` · 领先+改善 ${g.rising}` : ''}</small></span>${g.best ? `<span class="best-chip"><i>最强</i>${escapeHTML(shortName(g.best.ticker))} ${scoreText(g.best.score)}</span>` : ''}${g.returns.map(v => `<span class="heat-cell ${cls(v)}">${pct(v)}</span>`).join('')}<span>${g.aligned}/${g.count}<small>${g.count ? Math.round((g.aligned / g.count) * 100) : 0}% 多头</small></span></button>`,
       )
       .join('') +
     toggle;
