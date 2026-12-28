@@ -1453,14 +1453,17 @@ button.heat-row:hover {
   .pick-card small {
     grid-column: 2;
   }
+  /* Right-align the figures so they line up whatever the fund name's length. */
   .pick-metric {
     grid-column: 3;
     grid-row: 1;
     margin: 0;
+    text-align: right;
   }
   .pick-sub {
     grid-column: 3;
     grid-row: 2;
+    text-align: right;
   }
 }
 @media (max-width: 760px) {
@@ -1543,6 +1546,7 @@ button.heat-row:hover {
     grid-column: 2;
     grid-row: 2;
     justify-content: start;
+    white-space: nowrap;
   }
   .index-card .index-trend {
     grid-column: 1;
@@ -1551,6 +1555,26 @@ button.heat-row:hover {
   }
   .index-lead {
     margin-inline: 0;
+  }
+  /* The column header is hidden here, so the second-line figures carry their own labels. */
+  .index-card .index-ret {
+    white-space: nowrap;
+  }
+  .index-card .index-ret::before {
+    margin-right: 3px;
+    color: var(--muted);
+    font-size: var(--fs-xs);
+  }
+  .index-card .index-ret:nth-of-type(4)::before {
+    content: '20日';
+  }
+  .index-card .index-ret:nth-of-type(5)::before {
+    content: '60日';
+  }
+  .index-card .index-ma::before {
+    margin-right: 4px;
+    color: var(--muted);
+    content: '站上';
   }
   .changes-grid {
     grid-template-columns: 1fr;
@@ -1584,10 +1608,27 @@ button.heat-row:hover {
   table {
     min-width: 0;
   }
-  /* Keep the fund name in view while the table scrolls sideways. */
-  :is(th, td):first-child {
-    padding-left: 10px;
+  :is(th, td) {
+    padding: 8px 4px;
   }
+  :is(th, td):first-child {
+    padding-right: 0;
+    padding-left: 8px;
+  }
+  :is(th, td):last-child {
+    padding-right: 6px;
+  }
+  /* Most names fit on one line; the few long ones wrap rather than widen the table. */
+  #tableBody td:nth-child(2) {
+    min-width: 6.5em;
+    white-space: normal;
+  }
+  /* Labels such as 周清单 go on their own line under the name instead of being cut off. */
+  #tableBody :is(.pick-chip, .premium-chip) {
+    display: table;
+    margin: 2px 0 0;
+  }
+  /* Keep the fund name in view if the table still scrolls sideways. */
   :is(th, td):nth-child(2) {
     position: sticky;
     z-index: 1;
@@ -1608,11 +1649,35 @@ button.heat-row:hover {
   .heat-row:not(.has-best, .heat-head) > :nth-child(2) {
     grid-column: auto;
   }
+  /* One header row names the three return columns once for every group below. */
   .heat-head {
+    padding-bottom: 0;
+  }
+  .heat-head > :first-child {
     display: none;
   }
+  .heat-head > span:not(:first-child) {
+    grid-column: auto;
+    text-align: center;
+  }
+  .heat-head > :last-child {
+    text-align: right;
+  }
   /* The asset group is in the detail view; the figures matter more on a narrow screen. */
-  :is(#tableBody, thead) :is(th, td):nth-child(3) {
+  /* Phone: name, 20-day return, score and status fit the screen without sideways
+     scrolling. Price, 60/120-day, relative strength and ATR are in the detail view (tap a
+     row); the distance from the high is the zone list at the top of the page. */
+  :is(#tableBody, thead)
+    :is(th, td):is(
+      :nth-child(3),
+      :nth-child(4),
+      :nth-child(6),
+      :nth-child(7),
+      :nth-child(8),
+      :nth-child(9),
+      :nth-child(10),
+      :nth-child(12)
+    ) {
     display: none;
   }
   .method-grid {
