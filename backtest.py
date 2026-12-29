@@ -39,6 +39,7 @@ GRID_TOP = (3, 5, 10)
 COSTS = (0.001, 0.002, 0.003)  # per side
 TRIALS = 40  # approaches tried across the three analysis rounds before freezing v2 (README)
 SUBSAMPLE_DROP = 0.3  # share of candidates removed in each universe-subsample run
+CORR_CAPS = (None, 0.95, 0.90, 0.85, 0.80, 0.70)  # research: skip picks this correlated with a better one
 
 V1 = model.V1
 CONFIGS = [
@@ -409,6 +410,47 @@ def robustness(panel, asset_class, start, runs=100, seed=1):
     )
 
 
+def holding_corr(panel, holdings, window=strategy.CORR_WINDOW):
+    """Mean pairwise daily-return correlation of each week's picks over the window before it."""
+    ret = panel['close'].pct_change(fill_method=None)
+    pos = {d: i for i, d in enumerate(ret.index)}
+    vals = []
+    for date, codes in holdings:
+        if len(codes) < 2:
+            continue
+        i = pos[date]
+        c = ret[codes].iloc[max(0, i - window + 1) : i + 1].corr().to_numpy()
+        vals.append(float(np.nanmean(c[np.triu_indices(len(codes), 1)])))
+    return float(np.mean(vals)) if vals else None
+
+
+def corr_caps(panel, asset_class, start):
+    """Same rule with a correlation cap on the picks; None is rule v2 as frozen."""
+    out = []
+    for cap in CORR_CAPS:
+        sim = strategy.simulate(panel, asset_class, start, max_corr=cap)
+        if len(sim['returns']) < 60:
+            continue
+        st = strategy.stats(sim['returns'])
+        r = sim['returns']
+        years = pd.Series(pd.to_datetime(r.index).year, index=r.index)
+        yearly = (1 + r).groupby(years).prod() - 1
+        out.append(
+            dict(
+                cap=cap,
+                cagr=st['cagr'],
+                vol=st['vol'],
+                sharpe=st['sharpe'],
+                mdd=st['mdd'],
+                worst_year=float(yearly.min()),
+                turnover=float(sim['turnover'] / (len(r) / 252)),
+                corr=holding_corr(panel, sim['holdings']),
+                names=len({c for _, cs in sim['holdings'] for c in cs}),
+            )
+        )
+    return out
+
+
 def rule_backtest(panel, asset_class, start=None, random_runs=200, seed=0):
     """Portfolio-level test of strategy.py's weekly rule against the benchmark, the
     equal-weight candidate set and random 5-name picks from the same candidates."""
@@ -455,6 +497,7 @@ def rule_backtest(panel, asset_class, start=None, random_runs=200, seed=0):
         if len(rand) and st['cagr'] is not None
         else None,
         robustness=robustness(panel, asset_class, start),
+        corr_caps=corr_caps(panel, asset_class, start),
     )
 
 
@@ -640,6 +683,24 @@ def report(res, label='同花顺前复权日线'):
                     f'- 真实夏普 > 0 的概率（PSR）{d["psr"]:.0%}；扣除多重检验后真实夏普高于上述门槛的概率（DSR）{d["dsr"]:.0%}。DSR 低于 95% 说明不能排除结果来自反复试验。',
                     f'- 日收益偏度 {_f(d["skew"], 2)}、峰度 {d["kurt"]:.1f}，样本 {d["n"]} 个交易日。网格内的方案高度相关，离散度可能被低估，DSR 偏乐观。',
                 ]
+        caps = rule.get('corr_caps')
+        if caps:
+            L += [
+                '',
+                f'### 6.5 相关性上限（研究用，未上线）：排名靠前的已入选后，跳过与其近{strategy.CORR_WINDOW}日日收益相关性 ≥ 上限的候选',
+                '',
+                '| 上限 | 年化 | 波动 | 夏普 | 最大回撤 | 最差年份 | 年换手 | 持仓平均相关性 | 用到的ETF数 |',
+                '|---|---|---|---|---|---|---|---|---|',
+            ]
+            for c in caps:
+                L.append(
+                    f'| {"无（v2）" if c["cap"] is None else c["cap"]} | {_p(c["cagr"], 1)} | {_p(c["vol"], 1)} | {_f(c["sharpe"], 2)} '
+                    f'| {_p(c["mdd"], 1)} | {_p(c["worst_year"], 1)} | {c["turnover"]:.1f} | {_f(c["corr"], 2)} | {c["names"]} |'
+                )
+            L += [
+                '',
+                '- 这是在 v2 冻结之后加的一组试验，计入多重检验：只有回撤明显改善且年化不明显变差，才值得作为 v3 上线（上线要新规则版本号，纸面跟踪重新计数）。',
+            ]
         L += ['', '- 规则在 2026-11-21 根据本数据选定，样本内结果偏乐观；以页面上自 2026-11-20 起的纸面跟踪为准。']
     L += ['', '## 7. 近250日日收益相关性 ≥ 0.90 的组合（用于核对 universe.CLUSTERS）', '']
     L += [f'- {a} / {b}：{r:.3f}' for a, b, r in res['high_corr_pairs']] or ['- 无']

@@ -37,6 +37,7 @@ COST = 0.001  # per side; ETF commission + spread, conservative
 TRACK_START = '2026-11-20'  # first signal date; first trade at the next open (2026-11-23)
 BENCHMARK = '510300'
 RULE_VERSION = 'near-high-250-skip5-top5-weekly-v2'
+CORR_WINDOW = 120  # sessions of daily returns behind the research-only correlation cap
 LEGACY_RULE = 'near-high-250-top5-weekly-v1'
 
 
@@ -93,18 +94,63 @@ def ranking(panel, asset_class, date, sig=None, added=None):
     return sorted(rows, key=lambda x: (x[1], x[2]), reverse=True)
 
 
-def picks(panel, asset_class, date, n=TOP_N, sig=None, added=None):
-    return [c for c, _, _ in ranking(panel, asset_class, date, sig, added)[:n]]
+def decorrelated(order, returns, n, max_corr):
+    """Walk `order` (column indices, best first) and keep up to n names, skipping any whose
+    daily-return correlation with an already kept name is >= max_corr. `returns` is the
+    (window x columns) block of daily returns ending at the signal date. Names with too
+    little history to measure are kept. Research-only: rule v2 has no cap (max_corr=None)."""
+    if max_corr is None:
+        return list(order[:n])
+    kept = []
+    for j in order:
+        x = returns[:, j]
+        ok = True
+        for k in kept:
+            y = returns[:, k]
+            m = np.isfinite(x) & np.isfinite(y)
+            if m.sum() >= 20 and np.std(x[m]) > 0 and np.std(y[m]) > 0 and np.corrcoef(x[m], y[m])[0, 1] >= max_corr:
+                ok = False
+                break
+        if ok:
+            kept.append(j)
+            if len(kept) == n:
+                break
+    return kept
 
 
-def simulate(panel, asset_class, start, end=None, n=TOP_N, cost=COST, schedule=None, sig=None, added=None, fixed=None):
+def picks(panel, asset_class, date, n=TOP_N, sig=None, added=None, max_corr=None):
+    ranked = [c for c, _, _ in ranking(panel, asset_class, date, sig, added)]
+    if max_corr is None:
+        return ranked[:n]
+    close = panel['close']
+    i = close.index.get_loc(date)
+    block = close.pct_change(fill_method=None).iloc[max(0, i - CORR_WINDOW + 1) : i + 1]
+    cols = list(close.columns)
+    kept = decorrelated([cols.index(c) for c in ranked], block.to_numpy(float), n, max_corr)
+    return [cols[j] for j in kept]
+
+
+def simulate(
+    panel,
+    asset_class,
+    start,
+    end=None,
+    n=TOP_N,
+    cost=COST,
+    schedule=None,
+    sig=None,
+    added=None,
+    fixed=None,
+    max_corr=None,
+):
     """Daily returns of the rule: signal at a week-end close, trade at the next open.
 
     Each day's return runs from the previous close: overnight (close->open) on the old
     weights, then open->close on the new ones; costs are charged on the traded weight.
     `fixed` ({signal_date: [codes]}, e.g. from ledger.holdings) replaces the ranking: those
     dates become the schedule and their recorded codes the picks. Codes without prices in
-    the panel are dropped and reported in `missing`.
+    the panel are dropped and reported in `missing`. `max_corr` (research only) skips
+    names too correlated with a better-ranked pick; see decorrelated().
     Returns dict(returns, benchmark, equal_weight, holdings=[(signal_date, [codes])],
     turnover, missing), indexed by the session whose close ends each return."""
     close = panel['close']
@@ -115,6 +161,9 @@ def simulate(panel, asset_class, start, end=None, n=TOP_N, cost=COST, schedule=N
     OP = np.where(np.isfinite(OP), OP, C)
     S = sig.to_numpy(float)
     R60 = np.nan_to_num(panel['r60'].to_numpy(float), nan=-np.inf)
+    RET = np.full_like(C, np.nan)
+    with np.errstate(invalid='ignore', divide='ignore'):
+        RET[1:] = C[1:] / C[:-1] - 1
     cand = candidates(panel, asset_class, added).to_numpy() & np.isfinite(S)
     if fixed is not None:
         schedule = [d for d in fixed if d in close.index]
@@ -142,7 +191,9 @@ def simulate(panel, asset_class, start, end=None, n=TOP_N, cost=COST, schedule=N
                     order = np.array([cols.index(c) for c in want if c in cols], dtype=int)
                 else:
                     idx = np.nonzero(cand[i])[0]
-                    order = idx[np.lexsort((-R60[i, idx], -S[i, idx]))][:n]
+                    ranked = idx[np.lexsort((-R60[i, idx], -S[i, idx]))]
+                    block = RET[max(0, i - CORR_WINDOW + 1) : i + 1]
+                    order = np.array(decorrelated(ranked, block, n, max_corr), dtype=int)
                 pending = np.zeros(len(cols))
                 if len(order):
                     pending[order] = 1 / len(order)

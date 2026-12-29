@@ -2,6 +2,14 @@
    for what is on the weekly list or selected. Up is green and down is red, as labelled; the red is a
    cool crimson so it never reads as clay. */
 :root {
+  /* Type scale: every text size on the page is one of these. */
+  --fs-xs: 12px;
+  --fs-sm: 13px;
+  --fs-base: 14.5px;
+  --fs-md: 16px;
+  --fs-lg: 20px;
+  --fs-xl: 30px;
+  --fs-2xl: 34px;
   color-scheme: light;
   --bg: #f0eee6;
   --panel: #faf9f5;
@@ -125,7 +133,7 @@ body {
   min-width: 320px;
   background: var(--bg);
   color: var(--text);
-  font: 14.5px/1.6 var(--sans);
+  font: var(--fs-base) / 1.6 var(--sans);
   font-variant-numeric: tabular-nums lining-nums;
 }
 button,
@@ -150,17 +158,17 @@ h3 {
   font-family: var(--serif);
 }
 h2 {
-  font-size: 1.33rem;
+  font-size: var(--fs-lg);
   font-weight: 600;
   line-height: 1.3;
 }
 h3 {
-  font-size: 1.07rem;
+  font-size: var(--fs-md);
   font-weight: 600;
   line-height: 1.4;
 }
 small {
-  font-size: 0.87rem;
+  font-size: var(--fs-sm);
 }
 :focus-visible {
   outline: 2px solid var(--clay-text);
@@ -207,7 +215,7 @@ small {
   fill: var(--on-dark);
 }
 h1 {
-  font-size: 1.4rem;
+  font-size: var(--fs-lg);
   font-weight: 600;
   letter-spacing: 0.02em;
   line-height: 1;
@@ -215,17 +223,17 @@ h1 {
 }
 .asof {
   color: var(--text-2);
-  font-size: 0.93rem;
+  font-size: var(--fs-base);
   line-height: 1.4;
   text-align: right;
 }
 .data-quality {
   color: var(--muted);
-  font-size: 0.87rem;
+  font-size: var(--fs-sm);
 }
 .data-quality.warning {
   color: var(--amber);
-  font-weight: 600;
+  font-weight: 500;
 }
 .theme-toggle {
   display: grid;
@@ -268,7 +276,7 @@ h1 {
 .headline {
   max-width: 34em;
   margin-top: 22px;
-  font-size: clamp(1.55rem, 2.7vw, 2.4rem);
+  font-size: clamp(23px, 2.7vw, var(--fs-2xl));
   font-weight: 500;
   letter-spacing: -0.01em;
   line-height: 1.32;
@@ -328,7 +336,7 @@ h1 {
 }
 .zone-label span {
   color: var(--muted);
-  font-size: 0.87rem;
+  font-size: var(--fs-sm);
 }
 .zone-names {
   display: flex;
@@ -366,7 +374,7 @@ h1 {
 .weekly-note,
 .empty-note {
   color: var(--muted);
-  font-size: 0.87rem;
+  font-size: var(--fs-sm);
 }
 .chart-note {
   max-width: 74em;
@@ -388,7 +396,7 @@ h1 {
 }
 .badge {
   color: var(--muted);
-  font-size: 0.87rem;
+  font-size: var(--fs-sm);
 }
 .pick-grid {
   display: grid;
@@ -417,13 +425,13 @@ h1 {
   grid-column: 1;
   grid-row: 1;
   color: var(--clay-text);
-  font-size: 1.2rem;
+  font-size: var(--fs-lg);
   font-weight: 600;
   line-height: 1.45;
 }
 .pick-card b {
   grid-row: 1;
-  font-size: 1.13rem;
+  font-size: var(--fs-md);
 }
 .pick-card:hover b {
   color: var(--clay-text);
@@ -442,7 +450,7 @@ h1 {
 }
 .pick-sub {
   color: var(--muted);
-  font-size: 0.87rem;
+  font-size: var(--fs-sm);
 }
 .weekly-note {
   max-width: 74em;
@@ -450,7 +458,7 @@ h1 {
 }
 .weekly-note:not(.muted, .warn) {
   color: var(--text);
-  font-size: 0.93rem;
+  font-size: var(--fs-base);
 }
 .weekly-note.warn {
   color: var(--amber);
@@ -459,7 +467,7 @@ h1 {
   width: fit-content;
   margin-left: 6px;
   color: var(--amber);
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
   font-weight: 600;
   white-space: nowrap;
 }
@@ -479,11 +487,11 @@ h1 {
   justify-content: space-between;
   gap: 2px 20px;
   color: var(--muted);
-  font-size: 0.87rem;
+  font-size: var(--fs-sm);
 }
 .track-head b {
   color: var(--text);
-  font-size: 1.07rem;
+  font-size: var(--fs-md);
 }
 .track-chart {
   display: block;
@@ -517,7 +525,7 @@ h1 {
   gap: 4px 22px;
   margin-bottom: 8px;
   color: var(--muted);
-  font-size: 0.87rem;
+  font-size: var(--fs-sm);
 }
 .track-legend .strat {
   color: var(--clay-text);
@@ -573,17 +581,17 @@ summary {
 }
 .readout-label {
   color: var(--muted);
-  font-size: 0.87rem;
+  font-size: var(--fs-sm);
 }
 .readout-value {
-  font-size: 2rem;
+  font-size: var(--fs-xl);
   font-weight: 600;
   line-height: 1.2;
 }
 .readout-value small {
   margin-left: 2px;
   color: var(--muted);
-  font-size: 1.07rem;
+  font-size: var(--fs-md);
   font-weight: 500;
 }
 .readout-bar {
@@ -680,7 +688,7 @@ button.index-card:hover {
 .index-head {
   padding-block: 0 4px;
   color: var(--muted);
-  font-size: 0.87rem;
+  font-size: var(--fs-sm);
 }
 .index-head > :nth-child(2) {
   grid-column: span 2;
@@ -713,7 +721,7 @@ button.index-card:hover {
 }
 .ma {
   color: var(--muted);
-  font-size: 0.87rem;
+  font-size: var(--fs-sm);
   text-decoration: line-through;
 }
 .ma.on {
@@ -722,7 +730,7 @@ button.index-card:hover {
   text-decoration: none;
 }
 .index-trend {
-  font-size: 0.93rem;
+  font-size: var(--fs-base);
   white-space: nowrap;
 }
 .sector-up {
@@ -737,7 +745,7 @@ button.index-card:hover {
 .index-lead {
   margin: 10px 10px 0;
   color: var(--text-2);
-  font-size: 0.93rem;
+  font-size: var(--fs-base);
 }
 
 .changes-grid {
@@ -748,7 +756,7 @@ button.index-card:hover {
 }
 .changes-grid span {
   color: var(--muted);
-  font-size: 0.87rem;
+  font-size: var(--fs-sm);
 }
 .changes-grid .empty-note {
   grid-column: 1/-1;
@@ -795,7 +803,7 @@ button.index-card:hover {
   box-shadow: 0 0 0 1px var(--clay-text);
 }
 .select-wrap {
-  font-size: 0.93rem;
+  font-size: var(--fs-base);
   white-space: nowrap;
 }
 .select-wrap select {
@@ -850,14 +858,14 @@ button.index-card:hover {
   gap: 6px 18px;
   margin: 10px 4px 14px;
   color: var(--muted);
-  font-size: 0.87rem;
+  font-size: var(--fs-sm);
 }
 .filter-tools button {
   padding: 4px 0;
   border: 0;
   background: none;
   color: var(--text-2);
-  font-size: 0.93rem;
+  font-size: var(--fs-base);
   text-decoration: underline;
   text-decoration-color: var(--line-strong);
   text-underline-offset: 4px;
@@ -880,7 +888,7 @@ button.index-card:hover {
 }
 #resultCount {
   color: var(--muted);
-  font-size: 0.93rem;
+  font-size: var(--fs-base);
 }
 .table-wrap {
   max-height: 640px;
@@ -890,7 +898,7 @@ table {
   width: 100%;
   min-width: 1080px;
   border-collapse: collapse;
-  font-size: 0.97rem;
+  font-size: var(--fs-base);
 }
 thead {
   position: sticky;
@@ -900,7 +908,7 @@ thead {
 }
 th {
   color: var(--text-2);
-  font-size: 0.87rem;
+  font-size: var(--fs-sm);
   font-weight: 600;
 }
 th,
@@ -964,12 +972,12 @@ tbody tr:hover {
   flex-direction: column-reverse;
 }
 .ticker-name {
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.4;
 }
 .ticker-code {
   color: var(--muted);
-  font-size: 0.87rem;
+  font-size: var(--fs-sm);
   line-height: 1.35;
 }
 .pick-chip {
@@ -978,18 +986,18 @@ tbody tr:hover {
   border-radius: 9px;
   background: var(--clay-soft);
   color: var(--clay-text);
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
 }
 .group-label,
 .rank-change {
   color: var(--muted);
 }
 .score-cell {
-  font-size: 1.07rem;
+  font-size: var(--fs-md);
   font-weight: 600;
 }
 .table-chip {
-  font-weight: 600;
+  font-weight: 400;
 }
 .table-chip.momentum {
   color: var(--green);
@@ -1021,7 +1029,7 @@ td.empty-note {
   flex-wrap: wrap;
   gap: 4px 14px;
   color: var(--muted);
-  font-size: 0.87rem;
+  font-size: var(--fs-sm);
 }
 .legend span {
   display: flex;
@@ -1051,7 +1059,7 @@ td.empty-note {
 }
 .axis-label {
   fill: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-sm);
 }
 .grid-line {
   stroke: var(--line-soft);
@@ -1074,7 +1082,7 @@ td.empty-note {
 }
 .dot-label {
   fill: var(--text);
-  font-size: 13.5px;
+  font-size: var(--fs-sm);
   font-weight: 600;
   paint-order: stroke;
   pointer-events: none;
@@ -1088,7 +1096,7 @@ td.empty-note {
 }
 .quad-label {
   fill: var(--q);
-  font-size: 15px;
+  font-size: var(--fs-base);
   font-weight: 600;
 }
 .rot-tail {
@@ -1147,11 +1155,11 @@ button.heat-row:hover {
   text-align: right;
 }
 .heat-row > span:first-child b {
-  font-size: 1.07rem;
+  font-size: var(--fs-md);
 }
 .heat-head {
   color: var(--muted);
-  font-size: 0.87rem;
+  font-size: var(--fs-sm);
 }
 .heat-head > :nth-child(2),
 .heat-row:not(.has-best, .heat-head) > :nth-child(2) {
@@ -1175,14 +1183,14 @@ button.heat-row:hover {
   border-radius: 10px;
   background: var(--clay-text);
   color: var(--on-dark);
-  font-size: 0.87rem;
+  font-size: var(--fs-sm);
   font-style: normal;
 }
 .heat-cell {
   padding: 9px 4px;
   border-radius: 6px;
   background: var(--panel-2);
-  font-weight: 600;
+  font-weight: 500;
   text-align: center;
 }
 .heat-cell.positive {
@@ -1217,7 +1225,7 @@ button.heat-row:hover {
 .method-panel summary span {
   margin-left: 8px;
   color: var(--muted);
-  font-size: 0.87rem;
+  font-size: var(--fs-sm);
   font-weight: 500;
 }
 .method-grid {
@@ -1230,12 +1238,12 @@ button.heat-row:hover {
 #healthLog {
   margin-top: 4px;
   color: var(--text-2);
-  font-size: 0.93rem;
+  font-size: var(--fs-base);
 }
 .footer-note {
   margin-top: 18px;
   color: var(--muted);
-  font-size: 0.87rem;
+  font-size: var(--fs-sm);
 }
 
 /* Detail drawer */
@@ -1291,12 +1299,12 @@ button.heat-row:hover {
 }
 .detail-code {
   padding-right: 44px;
-  font-size: 1.9rem;
+  font-size: var(--fs-xl);
   line-height: 1.25;
 }
 .detail-meta {
   color: var(--muted);
-  font-size: 0.93rem;
+  font-size: var(--fs-base);
 }
 .detail-score {
   display: flex;
@@ -1305,7 +1313,7 @@ button.heat-row:hover {
   margin: 16px 0 12px;
 }
 .detail-score b {
-  font-size: 2.3rem;
+  font-size: var(--fs-2xl);
   line-height: 1;
 }
 .detail-score span {
@@ -1326,7 +1334,7 @@ button.heat-row:hover {
 }
 .detail-stat > span {
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: var(--fs-sm);
   line-height: 1.3;
 }
 .detail-stat b {
@@ -1345,12 +1353,12 @@ button.heat-row:hover {
 }
 .trade-step > b {
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: var(--fs-sm);
 }
 .shadow-panel p {
   margin-top: 6px;
   color: var(--text-2);
-  font-size: 0.93rem;
+  font-size: var(--fs-base);
 }
 .holding-list {
   margin-top: 10px;
@@ -1369,7 +1377,7 @@ button.heat-row:hover {
 .holding-list small {
   margin-left: 4px;
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
 }
 .holding-list b {
   font-weight: 600;
@@ -1395,7 +1403,7 @@ button.heat-row:hover {
   background: var(--text);
   box-shadow: 0 6px 20px var(--shadow);
   color: var(--bg);
-  font-size: 0.9rem;
+  font-size: var(--fs-sm);
   line-height: 1.45;
   pointer-events: none;
 }
@@ -1445,19 +1453,22 @@ button.heat-row:hover {
   .pick-card small {
     grid-column: 2;
   }
+  /* Right-align the figures so they line up whatever the fund name's length. */
   .pick-metric {
     grid-column: 3;
     grid-row: 1;
     margin: 0;
+    text-align: right;
   }
   .pick-sub {
     grid-column: 3;
     grid-row: 2;
+    text-align: right;
   }
 }
 @media (max-width: 760px) {
   body {
-    font-size: 14.5px;
+    font-size: var(--fs-base);
   }
   .page-shell {
     width: calc(100% - 32px);
@@ -1513,7 +1524,7 @@ button.heat-row:hover {
     gap: 14px;
   }
   .readout-value {
-    font-size: 1.6rem;
+    font-size: var(--fs-lg);
   }
   /* Index rows: name, gap bar and distance; averages and returns on a second line. */
   .index-head {
@@ -1535,6 +1546,7 @@ button.heat-row:hover {
     grid-column: 2;
     grid-row: 2;
     justify-content: start;
+    white-space: nowrap;
   }
   .index-card .index-trend {
     grid-column: 1;
@@ -1543,6 +1555,26 @@ button.heat-row:hover {
   }
   .index-lead {
     margin-inline: 0;
+  }
+  /* The column header is hidden here, so the second-line figures carry their own labels. */
+  .index-card .index-ret {
+    white-space: nowrap;
+  }
+  .index-card .index-ret::before {
+    margin-right: 3px;
+    color: var(--muted);
+    font-size: var(--fs-xs);
+  }
+  .index-card .index-ret:nth-of-type(4)::before {
+    content: '20日';
+  }
+  .index-card .index-ret:nth-of-type(5)::before {
+    content: '60日';
+  }
+  .index-card .index-ma::before {
+    margin-right: 4px;
+    color: var(--muted);
+    content: '站上';
   }
   .changes-grid {
     grid-template-columns: 1fr;
@@ -1576,10 +1608,27 @@ button.heat-row:hover {
   table {
     min-width: 0;
   }
-  /* Keep the fund name in view while the table scrolls sideways. */
-  :is(th, td):first-child {
-    padding-left: 10px;
+  :is(th, td) {
+    padding: 8px 4px;
   }
+  :is(th, td):first-child {
+    padding-right: 0;
+    padding-left: 8px;
+  }
+  :is(th, td):last-child {
+    padding-right: 6px;
+  }
+  /* Most names fit on one line; the few long ones wrap rather than widen the table. */
+  #tableBody td:nth-child(2) {
+    min-width: 6.5em;
+    white-space: normal;
+  }
+  /* Labels such as 周清单 go on their own line under the name instead of being cut off. */
+  #tableBody :is(.pick-chip, .premium-chip) {
+    display: table;
+    margin: 2px 0 0;
+  }
+  /* Keep the fund name in view if the table still scrolls sideways. */
   :is(th, td):nth-child(2) {
     position: sticky;
     z-index: 1;
@@ -1600,11 +1649,35 @@ button.heat-row:hover {
   .heat-row:not(.has-best, .heat-head) > :nth-child(2) {
     grid-column: auto;
   }
+  /* One header row names the three return columns once for every group below. */
   .heat-head {
+    padding-bottom: 0;
+  }
+  .heat-head > :first-child {
     display: none;
   }
+  .heat-head > span:not(:first-child) {
+    grid-column: auto;
+    text-align: center;
+  }
+  .heat-head > :last-child {
+    text-align: right;
+  }
   /* The asset group is in the detail view; the figures matter more on a narrow screen. */
-  :is(#tableBody, thead) :is(th, td):nth-child(3) {
+  /* Phone: name, 20-day return, score and status fit the screen without sideways
+     scrolling. Price, 60/120-day, relative strength and ATR are in the detail view (tap a
+     row); the distance from the high is the zone list at the top of the page. */
+  :is(#tableBody, thead)
+    :is(th, td):is(
+      :nth-child(3),
+      :nth-child(4),
+      :nth-child(6),
+      :nth-child(7),
+      :nth-child(8),
+      :nth-child(9),
+      :nth-child(10),
+      :nth-child(12)
+    ) {
     display: none;
   }
   .method-grid {

@@ -1,0 +1,38 @@
+name: Compare data sources
+# One-off check before adding a fallback data source (see tools/compare_sources.py).
+# Runs on pushes of the script to work branches and on demand; it never publishes anything.
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [main]
+    paths:
+      - tools/compare_sources.py
+      - .github/workflows/compare-sources.yml
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Compare
+        env:
+          HITHINK_API_KEY: ${{ secrets.HITHINK_API_KEY }}
+        run: |
+          python tools/compare_sources.py reports/source_comparison.md
+          cat reports/source_comparison.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: source-comparison-${{ github.run_id }}
+          path: reports/source_comparison.md
+          if-no-files-found: ignore
+          retention-days: 30

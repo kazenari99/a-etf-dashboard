@@ -174,3 +174,35 @@ class StrategyTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class CorrelationCapTests(unittest.TestCase):
+    def test_decorrelated_skips_a_near_copy(self):
+        rng = np.random.default_rng(3)
+        a = rng.normal(0, 0.01, 120)
+        b = a + rng.normal(0, 0.001, 120)  # near copy of a
+        c = rng.normal(0, 0.01, 120)
+        block = np.column_stack([a, b, c])
+        self.assertEqual(strategy.decorrelated(np.array([0, 1, 2]), block, 2, None), [0, 1])
+        self.assertEqual(strategy.decorrelated(np.array([0, 1, 2]), block, 2, 0.9), [0, 2])
+        # Too short a history to measure: kept rather than silently dropped.
+        short = block.copy()
+        short[:110, 1] = np.nan
+        self.assertEqual(strategy.decorrelated(np.array([0, 1, 2]), short, 2, 0.9), [0, 1])
+
+    def test_no_cap_reproduces_rule_v2(self):
+        entries, p = synthetic_panel()
+        start = p['close'].index[260]
+        base = strategy.simulate(p, {}, start, n=2)
+        same = strategy.simulate(p, {}, start, n=2, max_corr=None)
+        pd.testing.assert_series_equal(base['returns'], same['returns'])
+        self.assertEqual(base['holdings'], same['holdings'])
+        last = p['close'].index[-1]
+        self.assertEqual(strategy.picks(p, {}, last, n=2), strategy.picks(p, {}, last, n=2, max_corr=None))
+
+    def test_simulate_and_picks_apply_the_same_cap(self):
+        entries, p = synthetic_panel()
+        start = p['close'].index[260]
+        sim = strategy.simulate(p, {}, start, n=3, max_corr=0.5)
+        for date, codes in sim['holdings']:
+            self.assertEqual(codes, strategy.picks(p, {}, date, n=3, max_corr=0.5))
