@@ -1,0 +1,57 @@
+name: Preview branch on Cloudflare
+# Renders a branch's dashboard from the latest cached real snapshot (no API call) and deploys it
+# to the Cloudflare Pages *preview* alias (https://preview.<project>.pages.dev). Production
+# (branch main) is untouched. Runs on pushes to non-main branches that change the page.
+on:
+  push:
+    branches-ignore: [main]
+    paths:
+      - radar.py
+      - radar.js
+      - radar.css
+      - dashboard.html
+      - strategy.py
+      - fonts/**
+      - .github/workflows/preview.yml
+permissions:
+  contents: read
+concurrency:
+  group: cloudflare-preview
+  cancel-in-progress: true
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || 'd210ce0ca782b8901889a72737771d59' }}
+      CLOUDFLARE_PROJECT: ${{ vars.CLOUDFLARE_PROJECT || 'jade-a' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+          cache: pip
+      - run: pip install -r requirements.txt
+      # Caches saved by main are readable from other branches; this restores the newest one.
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            data_cache/hithink_klines.json
+            reports/etf_data.json
+          key: etf-snapshot-v2-none
+          restore-keys: etf-snapshot-v2-
+      - name: Render branch code on the cached snapshot
+        run: |
+          test -f data_cache/hithink_klines.json || { echo "::error::No cached snapshot to render"; exit 1; }
+          python radar.py --render
+          mkdir -p cf-public && cp index.html cf-public/
+          grep -q 'JADE PULSE' cf-public/index.html
+      - name: Deploy to the preview alias
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ env.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy cf-public --project-name=${{ env.CLOUDFLARE_PROJECT }} --branch=preview --commit-hash=${{ github.sha }}
+      - run: echo "Preview at https://preview.${CLOUDFLARE_PROJECT}.pages.dev" >> "$GITHUB_STEP_SUMMARY"
