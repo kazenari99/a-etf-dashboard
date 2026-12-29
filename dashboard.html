@@ -60,21 +60,22 @@
           <h2>ETF 扫描明细</h2>
           <p id="resultCount" aria-live="polite"></p>
         </div>
+        <p class="table-note">默认按<b>清单排名</b>排序：与周度清单同一规则，按今日收盘计算，前5名就是下次调仓会选的。趋势分和趋势状态来自另一套动量模型，只作参考，不决定买卖。</p>
         <div class="table-wrap">
           <table>
             <thead><tr>
-              <th>自选</th><th data-sort="ticker">代码</th><th data-sort="group">资产组</th>
+              <th>自选</th><th data-sort="ticker">代码</th><th data-sort="rule_rank" class="num" title="周度清单规则（5个交易日前距250日最高收盘价）按今日收盘的排名；前5名即下次调仓会选的。—：不参与（非权益类或成交额不足）">清单排名</th><th data-sort="group">资产组</th>
               <th data-sort="close" class="num">收盘</th><th data-sort="r20" class="num">20日</th>
               <th data-sort="r60" class="num">60日</th><th data-sort="r120" class="num">120日</th>
               <th data-sort="rs60" class="num">相对沪深300</th><th data-sort="atr_pct" class="num">ATR%</th>
-              <th data-sort="near_high250" class="num" title="收盘价相对过去250个交易日最高收盘价">距250日高</th><th data-sort="score" class="num">评分</th><th>排名变化</th><th data-sort="setup">状态</th>
+              <th data-sort="near_high250" class="num" title="收盘价相对过去250个交易日最高收盘价">距250日高</th><th data-sort="score" class="num" title="多周期动量模型的综合分，只描述相对强弱，不决定周度清单">趋势分</th><th>趋势分变化</th><th data-sort="setup">趋势状态</th>
             </tr></thead>
             <tbody id="tableBody"></tbody>
           </table>
         </div>
       </section>
       <section class="dashboard-grid">
-        <article class="panel scatter-panel">
+        <article class="panel scatter-panel foldable">
           <div class="panel-head">
             <h2 id="mapTitle">20日 × 60日动量象限</h2>
             <div class="map-tools">
@@ -86,7 +87,7 @@
           <p class="chart-note" id="mapNote">右上角代表短中期同步上涨；圆点越大，20日平均成交额越高。点击圆点查看交易参数。</p>
         </article>
       </section>
-      <section class="sector-section panel">
+      <section class="sector-section panel foldable">
         <div class="panel-head"><h2>板块动量与趋势宽度</h2><span class="badge">绿涨红跌</span></div>
         <p class="chart-note">默认显示评分最高5组、最低3组和不评分的防守资产组，可展开全部；ETF等权，同主题多产品可能影响组内均值，并非行业指数收益。</p><div class="sector-grid" id="sectorGrid"></div>
       </section>
@@ -96,8 +97,8 @@
           <div class="method-grid"><div><h3>周度清单（主规则 v2）</h3><p>每周最后一个交易日收盘后，在权益类ETF（A股、港股、海外，20日均成交额≥2000万元）中，按“5个交易日前的收盘价相对当时250日最高收盘价的距离”选前5只，并列按60日收益；下一交易日开盘等权调仓。跳过最近5天，是因为不跳过的原规则大部分回测收益来自创新高后的第一个交易日，收盘后才能下单的投资者拿不到（次日开盘成交年化约+10%，信号晚一天约+5%）。<span id="btMethod">回测结果见 reports/backtest.md。</span>纸面跟踪从2026-11-20收盘信号开始，原规则作为对照一并记录。</p></div>
           <div><h3>动量框架（v1.2）</h3><p>20 / 60 / 120日收益在权益类ETF（A股、港股、海外）中的百分位，分别乘以30% / 40% / 30%，基础分乘100。债券、商品与可转债不参与排名，只显示绝对动量是否成立。多头排列加5分，60日跑赢沪深300ETF加3分。与美股版的唯一区别：不再对距EMA20超过2.5倍ATR的ETF扣8分。综合分可能超过100，不是胜率。搜索和筛选不重算评分。观察池扩容会改变百分位分数，扩容前后不直接比较排名。</p></div>
           <div><h3>同一套趋势条件</h3><p>Close &gt; EMA20 &gt; SMA50 &gt; SMA120 视为多头排列。三个周期收益均为正、多头排列且60日跑赢基准，划为动量成立；距EMA20超过2.5倍ATR标为加速强势。进入强势后，直到60日收益转负或跌破50日均线才退出（状态缓冲，减少标签来回切换）。趋势条件不满足但中长期收益与50日均线仍支持时，标为等待确认。</p></div>
-          <div><h3>统一同花顺前复权日线</h3><p>所有行情仅从同花顺金融API获取；基准使用510300。至少121根、相同交易日窗口才参与评分，缺失保留为空。失败时仅回退同源缓存并标记。成交额取接口真实成交额20日平均；币种人民币。收盘前运行会排除未完成日线。</p></div>
-          <div><h3>观察范围与边界</h3><p>扩展精选观察池（当前数量见页面上方），涵盖境内上市ETF，包含A股、跨境、商品和债券，非全市场。采用与美股快照一样的跨资产观察池评分；跨境产品有交易时差和溢价风险。价格区间为规则计算的观察参考，不是交易指令。工作日北京时间19:00计划更新，调度可能延迟。</p></div>
+          <div><h3>统一同花顺前复权日线</h3><p>行情从同花顺金融API获取；某只ETF从该接口取不到时，改用同花顺网页K线补齐（2026-12-28实测两者前复权收盘、成交额逐日一致，不混用不同复权批次），并在数据运行记录中注明；两者都失败才回退缓存并标记。基准使用510300。至少121根、相同交易日窗口才参与评分，缺失保留为空。成交额取接口真实成交额20日平均；币种人民币。收盘前运行会排除未完成日线。</p></div>
+          <div><h3>观察范围与边界</h3><p>扩展精选观察池（当前数量见页面上方），涵盖境内上市ETF，包含A股、跨境、商品和债券，非全市场。采用与美股快照一样的跨资产观察池评分；跨境产品有交易时差和溢价风险。价格区间为规则计算的观察参考，不是交易指令。当天日线北京时间20:00后才视为完整，工作日20:00后多次尝试更新，调度可能延迟。</p></div>
           <div><h3>回测结论（2022–2026）</h3><p>在60只权益ETF上逐日回测：评分与之后20日收益的排名相关（Rank IC）约为0，前10名平均仅多涨约0.2%，统计上不显著。评分描述当前相对强弱，不预测涨跌。加速强势（距EMA20超过2.5倍ATR）的ETF之后20日平均跑赢约1.8%，2023–2026年每年为正，但同样不显著，因此只取消扣分，不额外加分。双动量状态以沪深300的120日收益对比现金（银华日利ETF 511880 的120日收益）、120日均线及A股权益ETF的60日上涨占比判断。顶部宽度指标同样只统计A股权益ETF，不含港股、海外、债券、可转债和商品。跨境ETF显示相对最新单位净值的溢价。</p></div></div>
         </details>
         <details><summary id="healthSummary">数据运行记录</summary><div id="healthLog"></div></details>

@@ -1,8 +1,8 @@
 const state = {
   data: [],
   filtered: [],
-  sortKey: 'score',
-  sortDir: -1,
+  sortKey: 'rule_rank',
+  sortDir: 1,
   selected: null,
   setup: 'all',
   group: 'all',
@@ -10,6 +10,7 @@ const state = {
   watchOnly: false,
   favorites: [],
   mapView: 'return',
+  capital: null,
 };
 // Rotation vs 510300: quadrant labels, CSS classes and the order used for sorting.
 const quadNames = { Leading: '领先', Weakening: '转弱', Lagging: '落后', Improving: '改善', Benchmark: '基准' };
@@ -36,6 +37,7 @@ const price = v =>
   finite(v) ? v.toLocaleString('zh-CN', { minimumFractionDigits: 3, maximumFractionDigits: 3 }) : '—';
 const cls = v => (finite(v) ? (v >= 0 ? 'positive' : 'negative') : '');
 const scoreText = v => (finite(v) ? v.toFixed(1) : '—');
+const weeklyTopN = () => payload.weekly?.top_n || 5;
 const statusClass = s =>
   s === 'Momentum' || s === 'Strong / wait pullback'
     ? 'momentum'
@@ -436,6 +438,10 @@ function tableRow(x) {
     `<td class="ticker-cell"><button type="button" class="ticker-link" aria-label="查看 ${x.ticker} ${etfName(x.ticker)} 详情">` +
       `<span class="ticker-code">${x.ticker}</span><span class="ticker-name">${etfName(x.ticker)}${premiumChip(x)}` +
       `${weeklySet.has(x.ticker) ? '<span class="pick-chip">周清单</span>' : ''}</span></button></td>`,
+    num(
+      finite(x.rule_rank) ? x.rule_rank : '—',
+      `rule-rank${finite(x.rule_rank) && x.rule_rank <= weeklyTopN() ? ' top' : ''}`,
+    ),
     `<td class="group-label">${escapeHTML(x.group)}</td>`,
     num(`¥${price(x.close)}`),
     ...['r20', 'r60', 'r120', 'rs60'].map(k => num(pct(x[k]), cls(x[k]))),
@@ -460,7 +466,7 @@ function renderTable() {
   );
   if (!state.filtered.length)
     $('#tableBody').innerHTML =
-      '<tr><td colspan="13" class="empty-note">没有符合条件的 ETF；可重置筛选或取消「仅看自选」。</td></tr>';
+      '<tr><td colspan="14" class="empty-note">没有符合条件的 ETF；可重置筛选或取消「仅看自选」。</td></tr>';
   document.querySelectorAll('#tableBody tr[data-code]').forEach(el => {
     el.addEventListener('click', () => openDrawer(state.data.find(x => x.ticker === el.dataset.code)));
   });
@@ -539,7 +545,7 @@ function bind() {
     applyFilters();
   });
   $('#resetFilters').addEventListener('click', () => {
-    Object.assign(state, { query: '', group: 'all', setup: 'all', watchOnly: false, sortKey: 'score', sortDir: -1 });
+    Object.assign(state, { query: '', group: 'all', setup: 'all', watchOnly: false, sortKey: 'rule_rank', sortDir: 1 });
     syncControls();
     applyFilters();
   });
@@ -563,7 +569,8 @@ function bind() {
   document.querySelectorAll('th[data-sort]').forEach(th =>
     th.addEventListener('click', () => {
       const key = th.dataset.sort;
-      state.sortDir = state.sortKey === key ? -state.sortDir : ['ticker', 'group', 'setup'].includes(key) ? 1 : -1;
+      state.sortDir =
+        state.sortKey === key ? -state.sortDir : ['ticker', 'group', 'setup', 'rule_rank'].includes(key) ? 1 : -1;
       state.sortKey = key;
       applyFilters();
     }),
@@ -659,11 +666,15 @@ function savePreferences() {
   try {
     localStorage.setItem(
       'jade-preferences-v1',
-      JSON.stringify(
-        Object.fromEntries(
-          ['query', 'group', 'setup', 'sortKey', 'sortDir', 'watchOnly', 'favorites'].map(k => [k, state[k]]),
+      JSON.stringify({
+        ...Object.fromEntries(
+          ['query', 'group', 'setup', 'sortKey', 'sortDir', 'watchOnly', 'favorites', 'capital'].map(k => [
+            k,
+            state[k],
+          ]),
         ),
-      ),
+        v: 2,
+      }),
     );
   } catch {}
 }
@@ -673,9 +684,11 @@ function restorePreferences() {
     if (typeof p.query === 'string') state.query = p.query;
     if (['all', ...state.data.map(x => x.group)].includes(p.group)) state.group = p.group;
     if (['all', 'actionable', 'watch', 'avoid'].includes(p.setup)) state.setup = p.setup;
-    if ([...document.querySelectorAll('th[data-sort]')].some(x => x.dataset.sort === p.sortKey))
+    // Before v2 the table sorted by the model score; start returning visitors on the rule's order.
+    if (p.v >= 2 && [...document.querySelectorAll('th[data-sort]')].some(x => x.dataset.sort === p.sortKey))
       state.sortKey = p.sortKey;
-    if ([1, -1].includes(p.sortDir)) state.sortDir = p.sortDir;
+    if (p.v >= 2 && [1, -1].includes(p.sortDir)) state.sortDir = p.sortDir;
+    if (finite(p.capital) && p.capital > 0) state.capital = p.capital;
     state.watchOnly = p.watchOnly === true;
     state.favorites = Array.isArray(p.favorites) ? p.favorites.filter(t => state.data.some(x => x.ticker === t)) : [];
   } catch {}
@@ -702,6 +715,8 @@ function rankChange(ticker) {
 function renderChanges() {
   const c = payload.comparison;
   $('#comparisonDate').textContent = c?.asof ? `对比 ${c.asof}` : '暂无对照';
+  // Nothing to compare: hide the whole panel rather than show an empty box every day.
+  document.querySelector('.changes-section').hidden = !c?.changes;
   if (!c?.changes) {
     $('#dailyChanges').innerHTML =
       '<p class="empty-note">暂无同口径的较早快照。模型、数据源、观察池版本变化，或两天都有新鲜评分的ETF不足90%时暂停比较；不推算历史排名。</p>';
@@ -806,8 +821,27 @@ function bindTheme() {
     setTheme(order[(order.indexOf(currentTheme()) + 1) % order.length]);
   });
 }
+// On a phone the two charts start folded; the button only shows at that width (CSS).
+function bindFolds() {
+  document.querySelectorAll('.foldable').forEach(sec => {
+    const head = sec.querySelector('.panel-head');
+    if (!head || head.querySelector('.fold-toggle')) return;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'fold-toggle';
+    b.setAttribute('aria-expanded', 'false');
+    b.textContent = '展开';
+    b.addEventListener('click', () => {
+      const open = sec.classList.toggle('open');
+      b.setAttribute('aria-expanded', String(open));
+      b.textContent = open ? '收起' : '展开';
+    });
+    head.appendChild(b);
+  });
+}
 function init() {
   bindTheme();
+  bindFolds();
   try {
     state.data = payload.rows;
     state.filtered = [...state.data];
@@ -1001,7 +1035,7 @@ function trackPanel(tr) {
   const head =
     `<b>纸面跟踪 ${verdict}</b><span>自 ${escapeHTML(weekly.track_start)} 收盘信号起 ${tr.weeks} 周，次日开盘成交，` +
     `已扣单边${(weekly.cost * 100).toFixed(1)}%成本</span>`;
-  return `<div class="track"><div class="track-head">${head}</div>${chart}<div class="track-legend">${legend.join('')}</div></div>`;
+  return `<div class="track"><div class="track-head">${head}</div>${evidenceLine(tr)}${chart}<div class="track-legend">${legend.join('')}</div></div>`;
 }
 function trackPending() {
   return (
@@ -1019,6 +1053,72 @@ function pickCard(p, i) {
     premiumChip(state.data.find(x => x.ticker === p.ticker) || {}),
     `<span class="pick-sub">当前${near}，60日 ${pct(p.r60)}</span></button>`,
   ].join('');
+}
+// Rebalance calculator: equal-weight lots (100 units) for a capital the visitor types in.
+// Prices are the latest close; the rule trades at the next open, so amounts are estimates.
+function planRows(capital) {
+  const next = weekly.holding_from === 'next';
+  const per = capital / weekly.picks.length;
+  const rows = weekly.picks.map(p => {
+    const r = state.data.find(x => x.ticker === p.ticker) || {};
+    const px = r.close;
+    const lots = finite(px) && px > 0 ? Math.floor(per / (px * 100)) : null;
+    const action = !next ? '持有' : weekly.buy.includes(p.ticker) ? '买入' : '调整到';
+    return { ticker: p.ticker, action, px, lots, amount: lots != null ? lots * 100 * px : null };
+  });
+  if (next)
+    weekly.sell.forEach(t => rows.unshift({ ticker: t, action: '全部卖出', px: null, lots: null, amount: null }));
+  return rows;
+}
+function renderPlan() {
+  const box = $('#planBody');
+  if (!box) return;
+  const capital = state.capital;
+  if (!finite(capital) || capital <= 0) {
+    box.innerHTML = '<p class="weekly-note muted">输入准备投入的总资金，按等权算出每只买多少手（1手=100份）。</p>';
+    return;
+  }
+  const rows = planRows(capital);
+  const yuan = v => (finite(v) ? `¥${Math.round(v).toLocaleString('zh-CN')}` : '—');
+  const used = rows.reduce((a, r) => a + (r.amount || 0), 0);
+  const tooSmall = rows.some(r => r.lots === 0);
+  box.innerHTML =
+    `<table class="plan-table"><thead><tr><th>ETF</th><th>操作</th><th class="num">参考价</th><th class="num">手数</th><th class="num">金额</th></tr></thead><tbody>` +
+    rows
+      .map(
+        r =>
+          `<tr class="${r.action === '全部卖出' ? 'sell' : r.action === '买入' ? 'buy' : ''}"><td>${etfName(r.ticker)}<small> ${r.ticker}</small></td><td>${r.action}</td>` +
+          `<td class="num">${finite(r.px) ? price(r.px) : '—'}</td><td class="num">${r.lots ?? '—'}</td><td class="num">${yuan(r.amount)}</td></tr>`,
+      )
+      .join('') +
+    `</tbody></table><p class="weekly-note muted">合计 ${yuan(used)}，剩余现金 ${yuan(capital - used)}。按 ${escapeHTML(payload.asof)} 收盘价估算，规则在${weekly.holding_from === 'next' ? ` ${escapeHTML(weekly.trade_date)} ` : '调仓日'}开盘成交，实际金额以成交价为准；未计佣金。${tooSmall ? '资金太少，有的ETF买不到1手，等权会明显偏离。' : ''}资金只保存在本浏览器。</p>`;
+}
+function planPanel() {
+  const v = finite(state.capital) && state.capital > 0 ? state.capital : '';
+  return `<div class="panel plan-panel"><div class="panel-head"><h3>调仓计算</h3><label class="plan-input"><span>总资金（元）</span><input id="planCapital" type="number" inputmode="numeric" min="0" step="10000" placeholder="如 100000" value="${v}" /></label></div><div id="planBody"></div></div>`;
+}
+function bindPlan() {
+  const input = $('#planCapital');
+  if (!input) return;
+  input.addEventListener('input', () => {
+    const n = Number(input.value);
+    state.capital = Number.isFinite(n) && n > 0 ? n : null;
+    renderPlan();
+    savePreferences();
+  });
+  renderPlan();
+}
+// How much the paper track and the backtest can be trusted, said where the result is shown.
+function evidenceLine(tr) {
+  const peak = Math.max(...tr.nav.map(p => p.s));
+  const dd = tr.nav.length ? tr.nav[tr.nav.length - 1].s / peak - 1 : null;
+  const dsr = payload.backtest?.deflated?.dsr;
+  const parts = [
+    `样本外只有 ${tr.weeks} 周，还不足以判断规则是否有效`,
+    finite(dsr) ? `回测扣除多重检验后，真实优势成立的概率约 ${Math.round(dsr * 100)}%（通常要求 ≥95%）` : '',
+    finite(dd) ? `当前较跟踪期高点回撤 ${pct(dd)}` : '',
+  ].filter(Boolean);
+  return `<p class="evidence"><b>证据强度：弱。</b>${parts.join('；')}。</p>`;
 }
 function renderWeekly() {
   const bm = document.getElementById('btMethod');
@@ -1103,9 +1203,11 @@ function renderWeekly() {
   <div class="zone-block"><h3>离250日高点还有多远</h3><div id="zones"></div>
   <p class="chart-note">橙色是清单里的${weekly.picks.length}只，点名字看详情。距离按 ${escapeHTML(payload.asof)} 收盘计算；清单是按${next ? '这次' : '上次'}调仓日往前${weekly.skip}个交易日的收盘价排的，所以今天离高点更近的，不一定在清单里。</p></div>
   <div class="panel"><div class="pick-grid">${cards}</div>${concNote}${premNote}${prov}</div>
+  ${planPanel()}
   <div class="panel track-panel">${track}${ledgerNote}
   <details class="weekly-rules"><summary>规则与回测</summary><p class="weekly-note muted">每周最后一个交易日收盘后，在权益类ETF中按“${weekly.skip}个交易日前距250日最高收盘价的距离”选前5只，下一交易日开盘等权调仓。${escapeHTML(btText())}应按+5%～+12%的保守预期看待。观察池为事后挑选，以纸面跟踪为准。仅为规则计算结果，不构成投资建议。</p></details></div>`;
   renderZones();
+  bindPlan();
   box
     .querySelectorAll('.pick-card')
     .forEach(b => b.addEventListener('click', () => openDrawer(state.data.find(x => x.ticker === b.dataset.code))));

@@ -1629,13 +1629,13 @@ button.heat-row:hover {
     margin: 2px 0 0;
   }
   /* Keep the fund name in view if the table still scrolls sideways. */
-  :is(th, td):nth-child(2) {
+  .table-section :is(th, td):nth-child(2) {
     position: sticky;
     z-index: 1;
     left: 0;
     background: var(--panel);
   }
-  thead th:nth-child(2) {
+  .table-section thead th:nth-child(2) {
     background: var(--panel-2);
   }
   .heat-row {
@@ -1664,19 +1664,20 @@ button.heat-row:hover {
     text-align: right;
   }
   /* The asset group is in the detail view; the figures matter more on a narrow screen. */
-  /* Phone: name, 20-day return, score and status fit the screen without sideways
-     scrolling. Price, 60/120-day, relative strength and ATR are in the detail view (tap a
-     row); the distance from the high is the zone list at the top of the page. */
-  :is(#tableBody, thead)
+  /* Phone: name, rule rank, 20-day return and trend score fit the screen without sideways
+     scrolling. Price, 60/120-day, relative strength, ATR and trend status are in the
+     detail view (tap a row); the distance from the high is the zone list at the top. */
+  :is(#tableBody, .table-section thead)
     :is(th, td):is(
-      :nth-child(3),
       :nth-child(4),
-      :nth-child(6),
+      :nth-child(5),
       :nth-child(7),
       :nth-child(8),
       :nth-child(9),
       :nth-child(10),
-      :nth-child(12)
+      :nth-child(11),
+      :nth-child(13),
+      :nth-child(14)
     ) {
     display: none;
   }
@@ -1685,5 +1686,116 @@ button.heat-row:hover {
   }
   .detail-drawer {
     padding: 24px 20px 40px;
+  }
+}
+/* Weekly-rule rank in the scan table; the top N are the next picks. */
+.rule-rank {
+  color: var(--muted);
+}
+.rule-rank.top {
+  color: var(--clay-text);
+  font-weight: 600;
+}
+.table-note {
+  margin: 0;
+  padding: 0 26px 12px;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+.table-note b {
+  color: var(--text-2);
+  font-weight: 500;
+}
+/* Paper-track evidence: said next to the result, not inside the folded rules. */
+.evidence {
+  margin: 4px 0 10px;
+  padding: 8px 12px;
+  border-left: 3px solid var(--amber);
+  border-radius: 4px;
+  background: var(--amber-soft);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+.evidence b {
+  color: var(--amber);
+  font-weight: 600;
+}
+.plan-panel {
+  margin-top: 14px;
+}
+.plan-panel .panel-head {
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.plan-input {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+.plan-input input {
+  width: 10em;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.plan-table {
+  width: 100%;
+  max-width: 760px;
+  min-width: 0;
+  margin: 6px 0 4px;
+}
+.plan-table :is(th, td) {
+  padding: 7px 10px;
+}
+.plan-table :is(th, td):first-child {
+  padding-left: 0;
+}
+.plan-table :is(th, td):last-child {
+  padding-right: 0;
+}
+.plan-table small {
+  color: var(--muted);
+}
+.plan-table tr.buy td:nth-child(2) {
+  color: var(--green);
+}
+.plan-table tr.sell td:nth-child(2) {
+  color: var(--red);
+}
+.fold-toggle {
+  display: none;
+  padding: 3px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: none;
+  font-size: var(--fs-sm);
+}
+@media (max-width: 760px) {
+  .fold-toggle {
+    display: inline-block;
+  }
+  .foldable:not(.open) > :not(.panel-head) {
+    display: none;
+  }
+  .foldable:not(.open) .map-tools {
+    display: none;
+  }
+  .table-note {
+    padding: 0 16px 10px;
+  }
+  .plan-input input {
+    font-size: 16px;
+  }
+  .plan-table :is(th, td) {
+    padding: 7px 4px;
+  }
+  .plan-table td small {
+    display: block;
   }
 }

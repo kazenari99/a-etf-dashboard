@@ -206,3 +206,26 @@ class CorrelationCapTests(unittest.TestCase):
         sim = strategy.simulate(p, {}, start, n=3, max_corr=0.5)
         for date, codes in sim['holdings']:
             self.assertEqual(codes, strategy.picks(p, {}, date, n=3, max_corr=0.5))
+
+
+class BufferTests(unittest.TestCase):
+    def test_buffered_keeps_held_names_inside_the_zone(self):
+        ranked = [10, 11, 12, 13, 14, 15, 16]
+        self.assertEqual(strategy.buffered(ranked, [], 3, 2), [10, 11, 12])
+        # 14 is held and ranks 5th <= 3 + 2: kept; 16 is held but outside the zone: dropped.
+        self.assertEqual(strategy.buffered(ranked, [14, 16], 3, 2), [14, 10, 11])
+
+    def test_zero_buffer_reproduces_rule_v2(self):
+        entries, p = synthetic_panel()
+        start = p['close'].index[260]
+        base = strategy.simulate(p, {}, start, n=2)
+        same = strategy.simulate(p, {}, start, n=2, buffer=0)
+        pd.testing.assert_series_equal(base['returns'], same['returns'])
+
+    def test_buffer_never_trades_more(self):
+        entries, p = synthetic_panel()
+        start = p['close'].index[260]
+        self.assertLessEqual(
+            strategy.simulate(p, {}, start, n=2, buffer=2)['turnover'],
+            strategy.simulate(p, {}, start, n=2)['turnover'] + 1e-9,
+        )

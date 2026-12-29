@@ -39,6 +39,7 @@ GRID_TOP = (3, 5, 10)
 COSTS = (0.001, 0.002, 0.003)  # per side
 TRIALS = 40  # approaches tried across the three analysis rounds before freezing v2 (README)
 SUBSAMPLE_DROP = 0.3  # share of candidates removed in each universe-subsample run
+BUFFERS = (0, 1, 2, 3, 5)  # research: keep a held name while it ranks within top 5 + k
 CORR_CAPS = (None, 0.95, 0.90, 0.85, 0.80, 0.70)  # research: skip picks this correlated with a better one
 
 V1 = model.V1
@@ -451,6 +452,24 @@ def corr_caps(panel, asset_class, start):
     return out
 
 
+def buffers(panel, asset_class, start):
+    """Same rule with a retention buffer; 0 is rule v2 as frozen. Also at double cost."""
+    out = []
+    for k in BUFFERS:
+        row = dict(buffer=k)
+        for label, c in (('', strategy.COST), ('_2x', 2 * strategy.COST)):
+            sim = strategy.simulate(panel, asset_class, start, cost=c, buffer=k)
+            st = strategy.stats(sim['returns'])
+            row |= {f'cagr{label}': st['cagr'], f'mdd{label}': st['mdd'], f'sharpe{label}': st['sharpe']}
+            if not label:
+                row['turnover'] = float(sim['turnover'] / (len(sim['returns']) / 252))
+                r = sim['returns']
+                years = pd.Series(pd.to_datetime(r.index).year, index=r.index)
+                row['by_year'] = {int(y): float(v) for y, v in ((1 + r).groupby(years).prod() - 1).items()}
+        out.append(row)
+    return out
+
+
 def rule_backtest(panel, asset_class, start=None, random_runs=200, seed=0):
     """Portfolio-level test of strategy.py's weekly rule against the benchmark, the
     equal-weight candidate set and random 5-name picks from the same candidates."""
@@ -498,6 +517,7 @@ def rule_backtest(panel, asset_class, start=None, random_runs=200, seed=0):
         else None,
         robustness=robustness(panel, asset_class, start),
         corr_caps=corr_caps(panel, asset_class, start),
+        buffers=buffers(panel, asset_class, start),
     )
 
 
@@ -700,6 +720,29 @@ def report(res, label='同花顺前复权日线'):
             L += [
                 '',
                 '- 这是在 v2 冻结之后加的一组试验，计入多重检验：只有回撤明显改善且年化不明显变差，才值得作为 v3 上线（上线要新规则版本号，纸面跟踪重新计数）。',
+            ]
+        bufs = rule.get('buffers')
+        if bufs:
+            years = sorted({y for b in bufs for y in b['by_year']})
+            L += [
+                '',
+                '### 6.6 保留缓冲（研究用，未上线）：已持有的ETF仍在前 5+k 名内就继续持有',
+                '',
+                '| k | 年化 | 最大回撤 | 夏普 | 年换手 | 年化（成本×2） | 回撤（成本×2） | '
+                + ' | '.join(str(y) for y in years)
+                + ' |',
+                '|---|---|---|---|---|---|---|' + '---|' * len(years),
+            ]
+            for b in bufs:
+                L.append(
+                    f'| {b["buffer"]}{"（v2）" if b["buffer"] == 0 else ""} | {_p(b["cagr"], 1)} | {_p(b["mdd"], 1)} | {_f(b["sharpe"], 2)} '
+                    f'| {b["turnover"]:.1f} | {_p(b["cagr_2x"], 1)} | {_p(b["mdd_2x"], 1)} | '
+                    + ' | '.join(_p(b['by_year'].get(y), 1) for y in years)
+                    + ' |'
+                )
+            L += [
+                '',
+                '- 缓冲有先验依据（降低换手和成本），但仍是 v2 冻结后的新试验；上线需新版本号并重新计数纸面跟踪。',
             ]
         L += ['', '- 规则在 2026-11-21 根据本数据选定，样本内结果偏乐观；以页面上自 2026-11-20 起的纸面跟踪为准。']
     L += ['', '## 7. 近250日日收益相关性 ≥ 0.90 的组合（用于核对 universe.CLUSTERS）', '']

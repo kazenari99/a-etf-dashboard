@@ -118,6 +118,14 @@ def decorrelated(order, returns, n, max_corr):
     return kept
 
 
+def buffered(ranked, held, n, buffer):
+    """Keep held names that still rank within the top n + buffer, then fill from the top.
+    Research-only: rule v2 replaces the whole list every week (buffer=0)."""
+    zone = set(ranked[: n + buffer])
+    keep = [j for j in ranked if j in zone and j in set(held)][:n]
+    return keep + [j for j in ranked if j not in keep][: n - len(keep)]
+
+
 def picks(panel, asset_class, date, n=TOP_N, sig=None, added=None, max_corr=None):
     ranked = [c for c, _, _ in ranking(panel, asset_class, date, sig, added)]
     if max_corr is None:
@@ -142,6 +150,7 @@ def simulate(
     added=None,
     fixed=None,
     max_corr=None,
+    buffer=0,
 ):
     """Daily returns of the rule: signal at a week-end close, trade at the next open.
 
@@ -150,7 +159,8 @@ def simulate(
     `fixed` ({signal_date: [codes]}, e.g. from ledger.holdings) replaces the ranking: those
     dates become the schedule and their recorded codes the picks. Codes without prices in
     the panel are dropped and reported in `missing`. `max_corr` (research only) skips
-    names too correlated with a better-ranked pick; see decorrelated().
+    names too correlated with a better-ranked pick; see decorrelated(). `buffer` (research
+    only) keeps a held name while it still ranks within the top n + buffer; see buffered().
     Returns dict(returns, benchmark, equal_weight, holdings=[(signal_date, [codes])],
     turnover, missing), indexed by the session whose close ends each return."""
     close = panel['close']
@@ -179,6 +189,7 @@ def simulate(
     w = np.zeros(len(cols))
     out, bench, ew, holdings, turnover = [], [], [], [], 0.0
     pending = None
+    held = []
     with np.errstate(invalid='ignore', divide='ignore'):
         for i in range(first, last):
             gap = np.nan_to_num(OP[i + 1] / C[i] - 1)
@@ -194,6 +205,9 @@ def simulate(
                     ranked = idx[np.lexsort((-R60[i, idx], -S[i, idx]))]
                     block = RET[max(0, i - CORR_WINDOW + 1) : i + 1]
                     order = np.array(decorrelated(ranked, block, n, max_corr), dtype=int)
+                    if buffer:
+                        order = np.array(buffered(list(ranked), held, n, buffer), dtype=int)
+                held = list(order)
                 pending = np.zeros(len(cols))
                 if len(order):
                     pending[order] = 1 / len(order)

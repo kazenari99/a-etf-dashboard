@@ -171,6 +171,76 @@ def request_history(code, key, days=None, min_bars=121):
     )
 
 
+WEB_KLINE_URL = 'https://quota-h.10jqka.com.cn/fuyao/common_hq_aggr/quote/v1/single_kline'
+WEB_SOURCE = '同花顺网页K线（备用）'
+
+
+def web_market(code):
+    if code.startswith('5'):
+        return '20'  # SSE funds
+    if code.startswith(('15', '16', '18')):
+        return '36'  # SZSE funds
+    raise ValueError(f'备用源不支持 {code}')
+
+
+def request_history_web(code, days=None, min_bars=121):
+    """Fallback: Tonghuashun's public web K-line endpoint. tools/compare_sources.py found its
+    forward-adjusted closes, turnover and returns identical to the paid API (10 ETFs, 267
+    sessions, 2026-12-28), so one ETF can fall back without mixing adjustment batches.
+    Request shape as documented by simonlin1212/a-stock-data (Apache-2.0), SKILL.md 1.9."""
+    days = days or fetch_days()
+    cutoff = completed_cutoff()
+    start = dt.datetime.combine(cutoff - dt.timedelta(days=days), dt.time(), TZ)
+    end = dt.datetime.combine(cutoff + dt.timedelta(days=1), dt.time(), TZ)
+    market = web_market(code)
+    body = {
+        'code_list': [{'codes': [code], 'market': market}],
+        'data_fields': ['1', '7', '8', '9', '11', '13', '19'],
+        'trade_class': 'intraday',
+        'time_period': 'day_1',
+        'trade_date': -1,
+        'begin_time': int(start.timestamp() * 1000),
+        'end_time': int(end.timestamp() * 1000) - 1,
+        'adjust_type': 'forward',
+    }
+    req = urllib.request.Request(
+        WEB_KLINE_URL,
+        data=json.dumps(body).encode(),
+        method='POST',
+        headers={
+            'Content-Type': 'application/json',
+            'Referer': 'https://stock.10jqka.com.cn/',
+            'User-Agent': USER_AGENT,
+        },
+    )
+    with urllib.request.urlopen(req, timeout=40) as response:
+        payload = json.load(response)
+    if payload.get('status_code') != 0:
+        raise RuntimeError(f'备用源返回错误 {str(payload.get("status_code"))[:20]}')
+    series = (payload.get('data') or {}).get('quote_data') or []
+    if not series or (str(series[0].get('code')), str(series[0].get('market'))) != (code, market):
+        raise ValueError('备用源标的与请求不一致')
+    if series[0].get('data_fields') != body['data_fields']:
+        raise ValueError('备用源字段顺序改变')
+    items = []
+    for bar in series[0].get('value') or []:
+        if not isinstance(bar, list) or len(bar) != 7:
+            raise ValueError('备用源行格式改变')
+        t, o, h, lo, c, v, a = bar
+        items.append(dict(date_ms=t, open_price=o, high_price=h, low_price=lo, close_price=c, volume=v, turnover=a))
+    rows = normalize(items, cutoff)
+    if len(rows) < min_bars:
+        raise ValueError(f'备用源历史不足{min_bars}根：{len(rows)}')
+    return dict(
+        rows=rows,
+        source=WEB_SOURCE,
+        adjustment='qfq',
+        fetched_at=dt.datetime.now(TZ).isoformat(timespec='seconds'),
+        request_id=None,
+        cached=False,
+    )
+
+
 def request_nav(code, key):
     """Latest published unit NAV (cross-border NAVs lag the close by 1-2 sessions)."""
     p = api_get('/api/fund/performance/nav', dict(thscode=thscode_of(code), range='month', nav_type='unit'), key)
@@ -463,6 +533,12 @@ def analyze_full(entries, book=None):
     # Only freeze a week's picks when every equity ETF was fetched fresh this run.
     complete = not any(entries.get(c, {}).get('cached') for c in EQUITY_CODES)
     weekly = weekly_summary(panel, latest, book, record=complete) if panel is not None else None
+    # Where each ETF stands in the weekly rule's own ranking at today's close (the page's
+    # default order), so the table and the weekly picks never disagree about "best".
+    ranked = strategy.ranking(panel, ASSET_CLASS, latest) if panel is not None else []
+    order = {code: (i + 1, value) for i, (code, value, _) in enumerate(ranked)}
+    for r in rows:
+        r['rule_rank'], r['rule_signal'] = order.get(r['ticker'], (None, None))
     return rows, latest, regime, weekly
 
 
@@ -836,7 +912,18 @@ def build(offline=False, render=False):
         entry = dict(old, cached=True) if old.get('rows') else dict(rows=[], source='同花顺金融API', cached=False)
         if not offline:
             try:
-                fresh = request_history(code, key)
+                try:
+                    fresh = request_history(code, key)
+                except AuthError:
+                    raise
+                except APIError as exc:
+                    if exc.code in AUTH_API_CODES:
+                        raise
+                    fresh = request_history_web(code)
+                    errors.append(f'{code}：主接口失败（{exc}），已由{WEB_SOURCE}补齐。')
+                except Exception as exc:
+                    fresh = request_history_web(code)
+                    errors.append(f'{code}：主接口失败（{type(exc).__name__}），已由{WEB_SOURCE}补齐。')
                 if not old.get('rows') or fresh['rows'][-1]['date'] >= old['rows'][-1]['date']:
                     entry = fresh
                 else:
@@ -848,7 +935,7 @@ def build(offline=False, render=False):
                     raise
                 errors.append(f'{code}：{exc}')
             except Exception as exc:
-                errors.append(f'{code}：{type(exc).__name__}: {exc}')
+                errors.append(f'{code}：主接口和备用源都失败，沿用缓存（{type(exc).__name__}: {exc}）')
             time.sleep(0.4)
         entries[code] = entry
         print(f'同花顺 {i}/{len(tasks)} {code} {len(entry["rows"])} bars', flush=True)
