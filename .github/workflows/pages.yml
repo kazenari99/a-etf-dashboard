@@ -147,7 +147,7 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           name: ledger-${{ github.run_id }}
           path: ledger-new
